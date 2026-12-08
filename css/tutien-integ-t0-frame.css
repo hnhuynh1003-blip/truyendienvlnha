@@ -172,3 +172,9 @@
  width:min(48%,80cqw,calc((var(--floor) - 84px)*1.04166667));height:auto;max-width:none;
  aspect-ratio:1;object-fit:contain;transform:translate(-50%,-96%);
 }
+
+/* C4: the integrated personal view owns these display-only nodes. */
+.vis-t1 #realm-view[hidden],.vis-t1 #cultivation-text[hidden],.vis-t1 #cultivation-bar[hidden],.vis-t1 #c4-character-bar[hidden]{display:none!important}
+.vis-t1 .vis-identity #c4-character-realm{margin:0;color:#d5efe7;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.vis-ux-r2 .vis-identity #c4-character-realm{font-size:10px}
+.vis-t1 #c4-character-amount{overflow-wrap:anywhere}
