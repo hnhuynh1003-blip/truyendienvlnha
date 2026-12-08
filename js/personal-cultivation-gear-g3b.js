@@ -27,7 +27,12 @@
   artPath:'assets/tu-tien/g3-gear/g3-gear-'+key+'.webp'
  })));
  const product=id=>CATALOG.find(x=>x.id===id)||null;
- const unlocked=slot=>SLOTS.some(([k,,yes])=>k===slot&&yes);
+ function unlocked(slot,data){
+  if(SLOTS.some(([key,,open])=>key===slot&&open))return true;
+  const minimum=data.storyStates?.__duduCultivationAuthority?.gearUnlockAt?.[slot];
+  const index=data.storyStates?.__duduCultivationT1?.progress?.index;
+  return ['necklace','bracelet'].includes(slot)&&Number.isInteger(minimum)&&minimum>=0&&minimum<90&&Number.isInteger(index)&&index>=minimum&&index<90;
+ }
  const instanceId=p=>'cultivation-g3b:'+p.id;
  const plain=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
  const own=(x,k)=>Object.hasOwn(x,k);
@@ -58,7 +63,7 @@
     !Number.isSafeInteger(receipt.at)||receipt.at<=0)fail('Lịch sử mua không hợp lệ');
   }
   for(const [slot,id] of Object.entries(equipped)){
-   const p=product(id);if(!p||p.slot!==slot||!unlocked(slot)||!own(purchases,id))fail('Trang bị không hợp lệ');
+   const p=product(id);if(!p||p.slot!==slot||!unlocked(slot,data)||!own(purchases,id))fail('Trang bị không hợp lệ');
   }
   return {purchases,equipped};
  }
@@ -69,16 +74,16 @@
  function snapshot(data){
   try{
    const {purchases,equipped}=stateOf(data);
-   return {currency:data.currency,power:null,slots:SLOTS.map(([key,label,open])=>{
-    const p=product(equipped[key]);return {key,label,open,item:p&&hasItem(data,p)?p:null};
-   }),catalog:CATALOG.map(p=>({...p,open:unlocked(p.slot),owned:own(purchases,p.id)&&hasItem(data,p),
+   return {currency:data.currency,power:null,slots:SLOTS.map(([key,label])=>{
+    const open=unlocked(key,data),p=product(equipped[key]);return {key,label,open,item:p&&hasItem(data,p)?p:null};
+   }),catalog:CATALOG.map(p=>({...p,open:unlocked(p.slot,data),owned:own(purchases,p.id)&&hasItem(data,p),
     inconsistent:own(purchases,p.id)!==hasItem(data,p)||data.inventory.some(x=>x?.id===p.id||x?.itemId===p.id||x?.instanceId===instanceId(p))&&!hasItem(data,p),
     equipped:equipped[p.slot]===p.id&&hasItem(data,p)}))};
   }catch{return null;}
  }
  function plan(data,{kind,itemId,now=Date.now()}={}){
   if(!['purchase','equip','remove'].includes(kind))fail('Thao tác không hợp lệ');
-  const p=product(itemId);if(!p||!unlocked(p.slot))fail('Ô trang bị chưa mở');
+  const p=product(itemId);if(!p||!unlocked(p.slot,data))fail('Ô trang bị chưa mở');
   const {purchases,equipped}=stateOf(data);
   const owned=hasItem(data,p),recorded=own(purchases,p.id);
   const collision=data.inventory.some(x=>x?.id===p.id||x?.itemId===p.id||x?.instanceId===instanceId(p));
@@ -159,7 +164,7 @@
    for(const p of view?.catalog||CATALOG){
     const row=el('div');row.style.cssText='padding:8px 0;border-bottom:1px solid #536e60';
     row.append(el('strong',p.icon+' '+p.name),el('p',p.quality+' · '+p.price+' Xu'));
-    const open=unlocked(p.slot);
+    const open=unlocked(p.slot,data);
     const label=!open?'Ô đang khóa':p.inconsistent?'Cần đối chiếu sở hữu':p.equipped?'Đang lắp':p.owned?'Lắp':confirmId===p.id?'Xác nhận mua':'Mua';
     row.append(button(label,()=>action(p.owned?'equip':'purchase',p),busy||!view||!open||p.inconsistent||p.equipped||(!p.owned&&view.currency<p.price)));
     if(confirmId===p.id&&!busy)row.append(button('Hủy',()=>{confirmId=null;status.textContent='Đã hủy mua.';paint();},false));

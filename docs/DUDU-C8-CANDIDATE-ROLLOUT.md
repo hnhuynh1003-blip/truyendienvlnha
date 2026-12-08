@@ -1,4 +1,4 @@
-﻿# Candidate #79 · Tu Tiên sau Instant Reading RC1
+# Candidate #79 · Tu Tiên sau Instant Reading RC1
 
 Production tham chiếu là `14d54562d591e89b2a9d691dc7291587267023ec`. Rules candidate xuất phát từ toàn bộ ruleset Published `be044c09-8209-44eb-8c2b-7564c38bf318`. File `security/firestore-cultivation-candidate.rules` giữ điều kiện approvedPlayer và khóa các nhánh tiến trình mới. `firestore.rules` cũ trong repo khác bản Published.
 

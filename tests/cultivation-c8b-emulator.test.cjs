@@ -16,7 +16,7 @@ test('private settlement and published ACL on demo Firestore', {skip:!process.en
   await env.withSecurityRulesDisabled(async ctx=>{
    const db=ctx.firestore(),profile=db.doc(doc);
    await profile.set({name:'Fixture',currency:50,inventory:[],exp:0,level:1,storyStates:{}});
-   await profile.collection('cultivation_authority').doc('current').set({enabled:true,uid,epoch,startMs:start,formula:'c2-draft-v1',reading:policy});
+
   });
   await client.update({'storyStates.bookmark':1});
   for(const k of ['__duduCultivationAuthority','__duduCultivationT1','__duduCultivationBreakthroughC5','__duduCultivationGearG3B'])
@@ -25,7 +25,13 @@ test('private settlement and published ACL on demo Firestore', {skip:!process.en
   await assertFails(client.collection('verified_reading_receipts').doc('one').set({awardExp:2}));
   await env.withSecurityRulesDisabled(async ctx=>{
    const db=ctx.firestore();
-   await db.doc(doc).update({'storyStates.__duduCultivationAuthority':{epoch}});
+   const {enrollCultivation}=await import('../cloudflare/src/cultivation-enrollment.mjs');
+   const enroll=()=>enrollCultivation(db,uid,()=>start);
+   await assert.rejects(enroll(),/denied/);
+   await db.doc('cultivation_releases/current').set({enableEnrollment:true,issuerVerified:true,legacyWritersMigrated:true,balanceApproved:true,
+    epoch,formula:'c2-draft-v1',characterPolicy:'c6-draft-v1',reading:policy});
+   assert.equal(await enroll(),'enrolled');
+   assert.equal(await enroll(),'already-enrolled');
    const {fixture}=await import('../cloudflare/tests/fixtures/signed-reading-ledger.mjs');
    const evidence=fixture();
    evidence.setNow(start+60000);
@@ -49,9 +55,9 @@ test('private settlement and published ACL on demo Firestore', {skip:!process.en
    await client.update({'storyStates.bookmark':2});
    const {characterCommand}=await import('../cloudflare/src/cultivation-character-command.mjs');
    const command=input=>characterCommand(db,uid,input);
-   await assert.rejects(command({kind:'view'}),/character-disabled/);
+   assert.equal((await command({kind:'view'})).battle,null);
    await db.doc(doc+'/cultivation_authority/current').update({characterPolicy:'c6-draft-v1',encounter:{
-    version:'c8-combat-v1',skills:['cleave'],rewardXu:3,lootId:'f1',
+    version:'c8-combat-v1',skills:['cleave'],skillUnlockAt:{cleave:0},rewardXu:3,lootId:'f1',
     enemy:{id:'test-opponent',label:'Fixture',maxHp:1,attack:1,defense:0,intents:['basic']}}});
    const buy={kind:'purchase',requestId:'buy1',itemId:'g3-gear-sword'};
    await Promise.all([command(buy),command(buy)]);
@@ -70,6 +76,22 @@ test('private settlement and published ACL on demo Firestore', {skip:!process.en
    assert.equal((await command({kind:'view'})).gear.currency,33);
    assert.equal((await db.doc(doc).get()).data().inventory.filter(i=>i.instanceId==='dungeon-run1').length,1);
    await command({kind:'remove',requestId:'remove1',itemId:'g3-gear-sword'});
+   await db.doc(doc+'/cultivation_authority/current').update({honorPolicy:'cultivation-honor-draft-v1'});
+   for(const offset of [60000,360000]){
+    const begin=start+offset,end=begin+300000;
+    evidence.setNow(end);
+    const next={...evidence.base(),uid,progressEpoch:epoch,startedAt:begin,endedAt:end,verifiedActiveMs:300000};
+    assert.equal((await ledger.ingestSignedEvidence(await evidence.sign(next))).ok,true);
+    await settleAcceptedReading({ledger,db,uid,eventId:next.eventId,now:()=>end});
+   }
+   const badge=(await command({kind:'view'})).honors[0];
+   assert.equal(badge.id,'cult-ach-realm-luyen-khi');
+   await command({kind:'pin',requestId:'pin1',itemId:badge.id});
+   await command({kind:'title',requestId:'title1',itemId:badge.id});
+   const latest=(await db.doc(doc).get()).data();
+   assert.equal(latest.honorV1.equipped,'cult-realm-luyen-khi');
+   assert.deepEqual(latest.honorV1.pinned,[badge.id]);
+   if(process.env.C8B_BROWSER)await require('./browser-cultivation-emulator.cjs')(command);
    await db.doc('approved_accounts_v1/'+uid).set({enabled:false});
    await assert.rejects(settle(),/access-denied/);
   });

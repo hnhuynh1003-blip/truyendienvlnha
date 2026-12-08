@@ -1,7 +1,7 @@
-﻿(() => {
+(() => {
  'use strict';
  let dialog;
- function open(){
+ function open(hallOnly=false){
   const sync=window.DuduCanonicalProfileP4A3A2,ticket=sync?.capture();
   if(!ticket||sync.cultivationView()?.enrolled!==true)return;
   dialog?.close();
@@ -29,6 +29,16 @@
     }
     const {stats,gear,breakthrough,battle,skills}=response.data;
     body.replaceChildren();
+    if(hallOnly===true){
+     add('h2','S? Vinh Danh ? Tu Ti?n');
+     if(!response.data.honors.length)add('p','Ch?a c? th?nh t?u Tu Ti?n.');
+     for(const row of response.data.honors){
+      add('h3',row.name);
+      button(row.pinned?'B? ghim':'Ghim',()=>request({kind:row.pinned?'unpin':'pin',itemId:row.id,requestId:crypto.randomUUID()}));
+      if(row.title)button(row.equipped?'?ang d?ng ? '+row.title:'D?ng ? '+row.title,()=>request({kind:'title',itemId:row.id,requestId:crypto.randomUUID()}));
+     }
+     return;
+    }
     add('h2',stats.realm+' · tầng '+stats.stage);
     add('p','Lực chiến '+stats.power+' · HP '+stats.effectiveMaxHp+' · ATK '+stats.stats.atk+' · DEF '+stats.stats.def+' · SPD '+stats.stats.spd+' · QI '+stats.stats.qi);
     if(stats.injury.active)add('p','Nội thương đến '+new Date(stats.injury.untilMs).toLocaleTimeString('vi-VN'));
@@ -57,5 +67,9 @@
   }
   void request({kind:'view'});
  }
+ window.addEventListener('dudu-cultivation-c4-changed',()=>{
+  const link=document.getElementById('cultivation-honor-link');
+  if(link)link.hidden=window.DuduCanonicalProfileP4A3A2?.cultivationView()?.enrolled!==true;
+ });
  window.DuduCultivationActions=Object.freeze({open});
 })();

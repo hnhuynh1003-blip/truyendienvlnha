@@ -28,7 +28,7 @@
    if(!signedIn)return neutral('guest');
    if(!ready||!owner||ticket!==owner||sync==='inactive')return neutral('pending');
    if(sync!=='synced')return neutral('syncing');
-   return Object.freeze({...value,enabled:enabled===true});
+   return Object.freeze({...value,enabled:value.enrolled===true||enabled===true});
   }
   return Object.freeze({begin,publish,clear,read});
  }
