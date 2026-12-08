@@ -30,12 +30,12 @@
     const {stats,gear,breakthrough,battle,skills}=response.data;
     body.replaceChildren();
     if(hallOnly===true){
-     add('h2','S? Vinh Danh ? Tu Ti?n');
-     if(!response.data.honors.length)add('p','Ch?a c? th?nh t?u Tu Ti?n.');
+     add('h2','Sổ Vinh Danh · Tu Tiên');
+     if(!response.data.honors.length)add('p','Chưa có thành tựu Tu Tiên.');
      for(const row of response.data.honors){
       add('h3',row.name);
-      button(row.pinned?'B? ghim':'Ghim',()=>request({kind:row.pinned?'unpin':'pin',itemId:row.id,requestId:crypto.randomUUID()}));
-      if(row.title)button(row.equipped?'?ang d?ng ? '+row.title:'D?ng ? '+row.title,()=>request({kind:'title',itemId:row.id,requestId:crypto.randomUUID()}));
+      button(row.pinned?'Bỏ ghim':'Ghim',()=>request({kind:row.pinned?'unpin':'pin',itemId:row.id,requestId:crypto.randomUUID()}));
+      if(row.title)button(row.equipped?'Đang dùng · '+row.title:'Dùng · '+row.title,()=>request({kind:'title',itemId:row.id,requestId:crypto.randomUUID()}));
      }
      return;
     }

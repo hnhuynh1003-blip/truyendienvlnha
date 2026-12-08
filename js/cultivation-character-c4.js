@@ -39,7 +39,7 @@
   const hint={sandbox:'Không dùng dữ liệu tài khoản thật.',guest:'Đọc truyện công khai vẫn khả dụng.',pending:'Chưa hiển thị dữ liệu tài khoản.',syncing:'Chờ xác nhận hồ sơ; không cộng thưởng lại.',unconfirmed:'Chưa dùng dữ liệu lưu cục bộ.',invalid:'Không hiển thị số liệu chưa hợp lệ.',unavailable:'Chưa xác định được cảnh giới.',uninitialized:v.enabled?'Bắt đầu bằng thời gian đọc hợp lệ.':'Chưa kích hoạt tích lũy Tu Vi.'};
   if(v.status!=='recorded'||!p)return {realm:labels[v.status]||labels.unavailable,amount:'',hint:hint[v.status]||hint.unavailable,account:acct?'Cấp '+num(acct.level)+' · '+num(acct.exp)+' EXP':'',meter:null};
   const remaining=Math.max(0,p.required-p.progress);
-  const message=!v.enabled?'Tu Vi đã ghi nhận · Tích lũy đang khóa.':p.complete?'Đã hoàn thành Độ Kiếp.':p.barrierReady?'Đủ Tu Vi · Đột phá chưa mở.':'Còn '+num(Math.ceil(remaining/2))+' phút đọc hợp lệ'+(p.stage===10?' để đủ điều kiện.':' để tiến tầng.');
+  const message=!v.enabled?'Tu Vi đã ghi nhận · Tích lũy đang khóa.':p.complete?'Đã hoàn thành Độ Kiếp.':p.barrierReady?(v.enrolled?'Đủ Tu Vi · Kiểm tra cửa ải Đột Phá.':'Đủ Tu Vi · Đột phá chưa mở.'):'Còn '+num(Math.ceil(remaining/2))+' phút đọc hợp lệ'+(p.stage===10?' để đủ điều kiện.':' để tiến tầng.');
   return {realm:p.label,amount:'Tu Vi '+num(p.progress)+' / '+num(p.required),hint:message+(p.surplus?' · Dư '+num(p.surplus):''),account:acct?'Cấp '+num(acct.level)+' · '+num(acct.exp)+' EXP':'',meter:{value:p.progress,max:p.required}};
  }
  function fillMeter(node,meter){
@@ -56,7 +56,7 @@
   const meter=panel.querySelector('progress');if(meter)fillMeter(meter,d.meter);
   const action=panel.querySelector('button');if(action)action.disabled=!view?.account;
  }
- function mountFrame(doc,{read,subscribe}={}){
+ function mountFrame(doc,{read,subscribe,openCharacter}={}){
   if(typeof read!=='function'||typeof subscribe!=='function')throw Error('c4-frame-adapters-required');
   if(read()?.status==='sandbox')return ()=>{};
   const oldRealm=doc.getElementById('realm-view'),oldText=doc.getElementById('cultivation-text'),oldBar=doc.getElementById('cultivation-bar');
@@ -67,17 +67,24 @@
   oldRealm.hidden=oldText.hidden=oldBar.hidden=true;
   oldRealm.after(realm);oldText.after(text);oldBar.after(bar);
   const button=doc.getElementById('breakthrough'),home=doc.getElementById('home-screen');
+  const liveAction=create('button','c8-character-action');
+  liveAction.type='button';liveAction.hidden=true;
+  liveAction.onclick=()=>{if(read()?.enrolled===true)openCharacter?.();};
+  button?.after(liveAction);
   function paint(){
    const view=read(),d=describe(view);
    realm.textContent=d.realm;
    text.textContent=[d.account,d.amount,d.hint].filter(Boolean).join(' · ');
    fillMeter(bar,d.meter);
+   liveAction.hidden=view?.enrolled!==true||typeof openCharacter!=='function';
+   liveAction.textContent=view?.progress?.barrierReady?'Đột Phá':'Nhân vật và phó bản';
+   if(button)button.hidden=!liveAction.hidden;
    if(home)home.dataset.c4Source=view?.status||'unavailable';
    if(button){button.disabled=true;button.title=view?.progress?.barrierReady?'Đủ Tu Vi; cơ chế đột phá chưa mở.':'Đột phá chưa triển khai';}
   }
   paint();
   const unsub=subscribe(paint);
-  return ()=>{if(typeof unsub==='function')unsub();realm.remove();text.remove();bar.remove();};
+  return ()=>{if(typeof unsub==='function')unsub();liveAction.remove();realm.remove();text.remove();bar.remove();};
  }
  return Object.freeze({neutral,create,describe,renderPhone,mountFrame});
 });

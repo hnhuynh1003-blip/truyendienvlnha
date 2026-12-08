@@ -42,7 +42,7 @@
        {status:root.document.body.classList.contains('dudu-sandbox-mode')?'sandbox':'unavailable'};
      const api=root.DuduCultivationCharacterC4;
      if(!api&&view().status!=='sandbox'){fail();return;}
-     if(api)disposeCultivation=api.mountFrame(child,{read:view,subscribe:fn=>{
+     if(api)disposeCultivation=api.mountFrame(child,{read:view,openCharacter:()=>root.DuduCultivationActions?.open(),subscribe:fn=>{
        root.addEventListener('dudu-cultivation-c4-changed',fn);
        root.addEventListener('dudu-auth-state-changed',fn);
        return ()=>{root.removeEventListener('dudu-cultivation-c4-changed',fn);root.removeEventListener('dudu-auth-state-changed',fn);};
