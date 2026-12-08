@@ -11,6 +11,28 @@
 })(typeof window!=='undefined'?window:null,function(){
  'use strict';
  const VERSION=1,MAX_EARNED=100,MAX_PINNED=3;
+ // C7 review catalog, not in the active TITLES/CATALOG or discovery path.
+ // These IDs require server-attested transitions and separately reviewed Rules.
+ const CULTIVATION_DRAFT=Object.freeze([
+  ['luyen-khi','Luyện Khí','Sơ Nhập Tiên Đồ','common',1,2],
+  ['truc-co','Trúc Cơ','Đạo Cơ Sơ Thành','rare',2,1],
+  ['kim-dan','Kim Đan','Kim Đan Chân Nhân','rare',3,1],
+  ['nguyen-anh','Nguyên Anh','Nguyên Anh Chân Quân','epic',4,1],
+  ['hoa-than','Hóa Thần','Hóa Thần Đạo Quân','epic',5,1],
+  ['luyen-hu','Luyện Hư','Luyện Hư Tôn Giả','epic',6,1],
+  ['hop-the','Hợp Thể','Hợp Thể Đại Năng','mythic',7,1],
+  ['dai-thua','Đại Thừa','Đại Thừa Thánh Giả','mythic',8,1],
+  ['do-kiep','Độ Kiếp','Độ Kiếp Tôn Giả','mythic',9,1]
+ ].map(([key,realm,name,rarity,realmIndex,stage])=>Object.freeze({
+  title:Object.freeze({id:'cult-realm-'+key,name,icon:'✧',rarity,source:'Tu Tiên'}),
+  achievement:Object.freeze({id:'cult-ach-realm-'+key,name:'Tiến cảnh · '+realm,description:'Đạt '+realm+' tầng '+stage+' bằng tiến trình được xác thực.',source:'Tu Tiên',icon:'✧',rarity,target:1,titleId:'cult-realm-'+key}),
+  requirement:Object.freeze({realmIndex,stage,complete:false})
+ })));
+ const CULTIVATION_FINAL_DRAFT=Object.freeze({
+  achievement:Object.freeze({id:'cult-ach-do-kiep-complete',name:'Độ Kiếp Viên Mãn',description:'Hoàn thành Tu Vi của Độ Kiếp tầng 10 bằng tiến trình được xác thực.',source:'Tu Tiên',icon:'✦',rarity:'mythic',target:1}),
+  requirement:Object.freeze({realmIndex:9,stage:10,complete:true})
+ });
+ const C7_DRAFT=Object.freeze({status:'DESIGN_PREVIEW_NOT_APPROVED',titles:Object.freeze(CULTIVATION_DRAFT.map(x=>x.title)),entries:Object.freeze([...CULTIVATION_DRAFT,CULTIVATION_FINAL_DRAFT])});
  const TITLES=Object.freeze([
   {id:'entity',name:'Thực Thể Ký Tự',icon:'✦',rarity:'common',source:'DUDU'},
   {id:'reader',name:'Lữ Khách Trang Sách',icon:'📖',rarity:'rare',source:'Thư viện'},
@@ -219,6 +241,6 @@
   if(auth.currentUser!==user||auth.currentUser?.uid!==uid)throw fail('account-changed');
   return result;
  }
- return Object.freeze({VERSION,CATALOG,TITLES,JOURNEYS,norm,discovered,unlockMoment,
+ return Object.freeze({VERSION,MAX_EARNED,MAX_PINNED,C7_DRAFT,CATALOG,TITLES,JOURNEYS,norm,discovered,unlockMoment,
   titleUnlocked,view,run});
 });
