@@ -1,0 +1,7 @@
+{
+  "firestore": {"rules": "security/firestore-cultivation-candidate.rules"},
+  "emulators": {
+    "firestore": {"host": "127.0.0.1", "port": 8194},
+    "ui": {"enabled": false}
+  }
+}

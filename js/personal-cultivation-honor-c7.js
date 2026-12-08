@@ -44,6 +44,21 @@ module.exports=(function factory(honor,c3,c5,hash){
   // IDs; do not silently trim or normalize a persisted ledger.
   return h;
  }
+ function earnedPatch(snapshot,eligible){
+   const old=ledger(snapshot);
+   const newIds=eligible.map(x=>x.achievement.id).filter(id=>!old.earned.includes(id));
+   check(old.earned.length+newIds.length<=honor.MAX_EARNED,'honor-capacity');
+   if(!newIds.length)return Object.freeze({status:'already-applied',newIds:Object.freeze([]),patch:null});
+   const next=Object.freeze({version:old.version,earned:Object.freeze([...old.earned,...newIds]),
+    equipped:old.equipped,pinned:Object.freeze([...old.pinned])});
+   return Object.freeze({status:'applied',newIds:Object.freeze(newIds),patch:Object.freeze({honorV1:next})});
+ }
+ // Backend caller must load an enrolled, write-protected progression snapshot
+ // inside the same transaction that commits this patch.
+ function protectedGrant(input){
+  const {eligible}=context(input);
+  return earnedPatch(input.data,eligible);
+ }
  function createPlanner({verifyAttestedState}={}){
   check(typeof verifyAttestedState==='function','trusted-verifier-required');
   async function plan({uid,data,at,proof}={}){
@@ -54,15 +69,10 @@ module.exports=(function factory(honor,c3,c5,hash){
    const {binding,eligible}=context({uid,data:snapshot,at});
    const claims=await verifyAttestedState(proof);
    check(plain(claims)&&claims.uid===binding.uid&&claims.policy===binding.policy&&claims.stateDigest===binding.stateDigest,'attestation-mismatch');
-   const old=ledger(snapshot);
-   const newIds=eligible.map(x=>x.achievement.id).filter(id=>!old.earned.includes(id));
-   check(old.earned.length+newIds.length<=honor.MAX_EARNED,'honor-capacity');
-   if(!newIds.length)return Object.freeze({status:'already-applied',newIds:Object.freeze([]),patch:null});
-   const next=Object.freeze({version:old.version,earned:Object.freeze([...old.earned,...newIds]),
-    equipped:old.equipped,pinned:Object.freeze([...old.pinned])});
-   return Object.freeze({status:'applied',newIds:Object.freeze(newIds),patch:Object.freeze({honorV1:next})});
+   return earnedPatch(snapshot,eligible);
+
   }
   return Object.freeze({plan});
  }
- return Object.freeze({POLICY,preview,createPlanner,enabled:()=>C7_ENABLED});
+ return Object.freeze({POLICY,preview,protectedGrant,createPlanner,enabled:()=>C7_ENABLED});
 })(require('./personal-honor-c46.js'),require('./personal-cultivation-reading-c3.js'),require('./personal-cultivation-breakthrough-c5.js'),s=>require('node:crypto').createHash('sha256').update(s,'utf8').digest('hex'));

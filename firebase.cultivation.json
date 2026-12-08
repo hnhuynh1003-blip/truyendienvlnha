@@ -1,0 +1,9 @@
+{
+  "functions": [{
+    "source": "functions-cultivation",
+    "codebase": "cultivation",
+    "ignore": ["node_modules", ".git", "entry.mjs", "firebase-debug*.log"],
+    "predeploy": ["npm --prefix functions-cultivation run build"]
+  }],
+  "firestore": {"rules": "security/firestore-cultivation-candidate.rules"}
+}

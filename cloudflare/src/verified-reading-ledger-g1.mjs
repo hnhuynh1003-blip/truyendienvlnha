@@ -100,6 +100,14 @@ export class G1VerifiedReadingLedger{
   sql.exec('CREATE INDEX IF NOT EXISTS g1_read_windows_scope ON '+
    'g1_read_windows(uid,progress_epoch,started_at,ended_at)');
  }
+ // Private consumer reads the committed row, never a browser-supplied duration.
+ acceptedWindow(uid,eventId){
+  if(!validId(uid)||!validId(eventId,PROOF))return null;
+  const row=rows(this.#sql,
+   'SELECT event_id,uid,digest,progress_epoch,started_at,ended_at,active_ms '+
+   'FROM g1_read_windows WHERE uid=? AND event_id=?',uid,eventId)[0];
+  return row?Object.freeze({...row}):null;
+ }
  async ingestSignedEvidence(envelope={}){
   const now=this.#now();
   if(!validTime(now))return failure('clock-unavailable');

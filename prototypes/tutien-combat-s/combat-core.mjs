@@ -7,9 +7,18 @@ export const clone = value => structuredClone(value);
 export const damage = (attack, coefficient, defense, guard = false) => Math.max(1, Math.floor(Math.max(1, attack * coefficient - defense) * (guard ? 0.5 : 1)));
 
 export function newBattle(id, hp = CHARACTER.maxHp, ll = CHARACTER.maxLl) {
-  if (typeof id !== 'string' || !id || !Number.isInteger(hp) || hp < 1 || hp > CHARACTER.maxHp || !Number.isInteger(ll) || ll < 0 || ll > CHARACTER.maxLl) throw new RuleError('INVALID_SNAPSHOT');
-  return { id, rulesVersion: RULES_VERSION, state: 'ACTIVE', revision: 0, turn: 1,
-    character: { ...CHARACTER }, enemy: { ...ENEMY, intents: [...ENEMY.intents] }, hp, ll, enemyHp: ENEMY.maxHp, phase: 0,
+  return battleFromSnapshot({id,character:CHARACTER,enemy:ENEMY,hp,ll,rulesVersion:RULES_VERSION});
+}
+
+export function battleFromSnapshot({id,character,enemy,hp=character?.maxHp,ll=character?.maxLl,rulesVersion}) {
+  if (!character || !enemy || !rulesVersion ||
+      ![character.maxHp,enemy.maxHp].every(n=>Number.isSafeInteger(n)&&n>0) ||
+      ![character.maxLl,character.attack,character.defense,enemy.attack,enemy.defense].every(n=>Number.isSafeInteger(n)&&n>=0) ||
+      !Array.isArray(enemy.intents)||!enemy.intents.length||
+      !enemy.intents.every(intent=>['basic','heavy','prepare'].includes(intent))) throw new RuleError('INVALID_SNAPSHOT');
+  if (typeof id !== 'string' || !id || !Number.isInteger(hp) || hp < 1 || hp > character.maxHp || !Number.isInteger(ll) || ll < 0 || ll > character.maxLl) throw new RuleError('INVALID_SNAPSHOT');
+  return { id, rulesVersion, state: 'ACTIVE', revision: 0, turn: 1,
+    character: { ...character }, enemy: { ...enemy, intents: [...enemy.intents] }, hp, ll, enemyHp: enemy.maxHp, phase: 0,
     readyAt: { cleave: 1, ward: 1, suppress: 1 }, shield: null, weaken: null, itemsUsed: 0, log: [], result: null };
 }
 

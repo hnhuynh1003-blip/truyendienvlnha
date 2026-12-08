@@ -15,7 +15,7 @@
   try{
    if(!adapter?.snapshot)return neutral('unavailable');
    const p=adapter.snapshot(data);
-   return Object.freeze({status:p?'recorded':'uninitialized',account,progress:p?Object.freeze({...p}):null});
+   return Object.freeze({enrolled:!!p&&Number.isSafeInteger(data.storyStates?.__duduCultivationAuthority?.epoch),status:p?'recorded':'uninitialized',account,progress:p?Object.freeze({...p}):null});
   }catch(_){return neutral('invalid');}
  }
  function create(){
