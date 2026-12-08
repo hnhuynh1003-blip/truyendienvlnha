@@ -84,10 +84,10 @@
    if(response?.status!==200)throw catalogError(response?.status===401?'HTTP_401':response?.status===403?'HTTP_403':response?.status===404?'HTTP_404':response?.status>=500?'HTTP_5XX':'INVALID_RESPONSE');
    return response;
   }
-  let catalogEpoch=0;
+  let catalogEpoch=0,nextChapter=null;
   const activeCatalog=new Set();
   const catalogError=code=>Object.assign(new Error(code),{code});
-  function invalidateCatalog(){catalogEpoch++;for(const c of activeCatalog)c.abort();activeCatalog.clear();chapterTitles.clear();cachedUid=null;}
+  function invalidateCatalog(){nextChapter=null;catalogEpoch++;for(const c of activeCatalog)c.abort();activeCatalog.clear();chapterTitles.clear();cachedUid=null;}
   async function catalogPage(path,{user,signal,end,valid,onTiming}){
    const c=new AbortController();
    const remaining=Math.min(requestTimeoutMs,end-Date.now());
@@ -108,6 +108,17 @@
     if(!/application\/json/i.test(response.headers?.get('Content-Type')||''))throw catalogError('INVALID_RESPONSE');
     let page;try{page=await wait(response.json());}catch(e){throw e?.code?e:catalogError('INVALID_RESPONSE');}valid();return page;
    }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);activeCatalog.delete(c);}
+  }
+  async function verifyCatalogAccess({signal,lastId}={}){
+   const user=session(),epoch=catalogEpoch;
+   const valid=()=>{if(signal?.aborted||auth()?.currentUser!==user||epoch!==catalogEpoch)throw catalogError('SESSION_CHANGED');};
+   // An exclusive tail cursor checks access and discovers appended book IDs.
+   // Changes before this cursor are reconciled by the periodic full refresh.
+   const page=await catalogPage('/v1/library/r2/catalog/books'+(BOOK.test(lastId||'')?'?after='+lastId:''),
+    {user,signal,end:Date.now()+requestTimeoutMs,valid,onTiming:()=>{}});
+   valid();
+   if(page?.ok!==true||!Array.isArray(page.books)||page.books.length>20)throw catalogError('INVALID_RESPONSE');
+   return {changed:page.books.length>0};
   }
   async function listPublished({signal,onPage=()=>{},onTiming=()=>{}}={}){
    if(!enabled)fail();
@@ -174,7 +185,28 @@
    }
    return reader.readChapter(book.id,chapterId,{backend:'firestore'});
   }
-  return Object.freeze({enabled,listPublished,readChapter,invalidateCatalog});
+  function prefetchNext(book,index){
+   const chapter=book?.chapters?.[index+1];
+   if(!enabled||!book?._r2V1||!chapter){nextChapter=null;return;}
+   const user=session();
+   if(nextChapter?.user===user&&nextChapter.book===book&&nextChapter.id===chapter.id)return;
+   const entry={user,book,id:chapter.id};
+   nextChapter=entry;
+   entry.pending=readChapter(book,chapter.id).catch(()=>null);
+  }
+  // Only the interactive reader may consume this buffer. Its existing layout
+  // GET rechecks Worker ACL and binds the text to the current book revision.
+  async function readForLayout(book,id){
+   const user=session(),epoch=catalogEpoch,entry=nextChapter;
+   if(entry?.user===user&&entry.book===book&&entry.id===id){
+    nextChapter=null;
+    const result=await entry.pending;
+    if(session()!==user||epoch!==catalogEpoch)throw catalogError('SESSION_CHANGED');
+    if(result)return result;
+   }
+   return readChapter(book,id);
+  }
+  return Object.freeze({enabled,listPublished,verifyCatalogAccess,readChapter,readForLayout,prefetchNext,invalidateCatalog});
  }
  return Object.freeze({create,mapBook});
 });
