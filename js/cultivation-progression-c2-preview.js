@@ -1,6 +1,13 @@
 'use strict';
-/* C2: pure design simulator. Not imported by runtime; no network, profile mutation or rewards. */
-module.exports=(function factory(registry){
+/* C2 draft pure progression math; C3 projection remains release-gated. No network or writes. */
+(function(root,factory){
+ const commonjs=typeof module==='object'&&module.exports;
+ const registry=commonjs?require('./cultivation-realm-registry-v1.js'):root?.DuduCultivationRealmsV1;
+ if(!registry)throw Error('cultivation-registry-missing');
+ const api=factory(registry);
+ if(commonjs)module.exports=api;
+ if(root)root.DuduCultivationProgressionC2Preview=api;
+})(typeof window!=='undefined'?window:null,function factory(registry){
  'use strict';
  const BASE=Object.freeze([20,40,70,110,160,230,330,470,650]);
  const POLICY=Object.freeze({id:'personal-reading-v1',expPerMinute:2,dailyMaxMinutes:180});
@@ -59,4 +66,4 @@ module.exports=(function factory(registry){
   return Object.freeze(registry.REALMS.map((realm,i)=>{let units=0;for(let stage=0;stage<10;stage++)units+=threshold(i*10+stage);cumulative+=units;return Object.freeze({realm:realm.name,units,cumulative,minutes:cumulative/2});}));
  }
  return Object.freeze({STATUS:'DESIGN_PREVIEW_NOT_APPROVED',POLICY,threshold,sourceUnits,readingDelta,newState,credit,breakthrough,view,balanceTable});
-})(require('./cultivation-realm-registry-v1.js'));
+});

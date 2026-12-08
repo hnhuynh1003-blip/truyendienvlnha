@@ -1,13 +1,15 @@
-/* P2B draft transaction contract, NOT wired into production.
- * Client honest-play observations, never server-attested evidence.
- * Policy must be explicit; no gameplay rate or Tu Vi conversion is enabled here.
- */
+/* P2B honest-play reading transaction. C3 projection candidate OFF.
+ * Client observations are never server-attested evidence. */
 (function(root,factory){
- const api=factory(typeof module==='object'&&module.exports?require('./personal-progress-c23.js'):root?.DuduPersonalProgressC23);
+ const commonjs=typeof module==='object'&&module.exports;
+ const api=factory(commonjs?require('./personal-progress-c23.js'):root?.DuduPersonalProgressC23,
+  commonjs?require('./personal-cultivation-reading-c3.js'):root?.DuduCultivationReadingC3);
  if(typeof module==='object'&&module.exports)module.exports=api;
  if(root)root.DuduPersonalReadingRewardP2B=api;
-})(typeof window!=='undefined'?window:null,function(progress){
+})(typeof window!=='undefined'?window:null,function(progress,cultivation){
  'use strict';
+ // Separate reviewed release commit required to change this gate.
+ const CULTIVATION_C3_ENABLED=false;
  const META='__duduReadingP2B',SLOT_MS=10000,DAY_MS=86400000,SLOTS_PER_DAY=8640,
   HEX_LENGTH=SLOTS_PER_DAY/4,MAX_BATCH=60,RETRY_MS=DAY_MS;
  const validId=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(x);
@@ -77,12 +79,17 @@
    const snap=await tx.get(ref);
    if(!snap.exists)throw fail('profile-missing');
    if(auth.currentUser!==owner||auth.currentUser?.uid!==uid)throw fail('account-changed');
-   const result=plan({data:snap.data(),policy,slots,nowMs:at});
+   const data=snap.data();
+   let result=plan({data,policy,slots,nowMs:at});
+   if(CULTIVATION_C3_ENABLED&&result.status==='applied'){
+    if(!cultivation?.project)throw fail('cultivation-adapter-missing');
+    result=cultivation.project({data,result,policy});
+   }
    if(result.status==='applied')tx.update(ref,{currency:result.currency,exp:result.exp,level:result.level,storyStates:result.storyStates});
    return result;
   });
   if(auth.currentUser!==owner||auth.currentUser?.uid!==uid)throw fail('account-changed');
   return Object.freeze(result);
  }
- return Object.freeze({META,SLOT_MS,MAX_BATCH,plan,run});
+ return Object.freeze({META,SLOT_MS,MAX_BATCH,plan,run,cultivationEnabled:()=>CULTIVATION_C3_ENABLED});
 });
