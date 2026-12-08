@@ -57,9 +57,9 @@ const assert = require('node:assert/strict');
             return {collection(name) { return {doc(id) {
               return {
                 get:async () => ({exists:name==='profiles_v2',metadata:{fromCache:false,hasPendingWrites:false},data:()=>({
-                  username:id, name:'Reader', role:'admin', level:12, exp:80, currency:100,
+                  username:id, name:'Reader', role:'admin', level:12, exp:80, currency:100, inventory:[{id:'test-weapon',name:'Kiếm thử',type:'WEAPON',rank:'A'}],
                   storyStates:{
-                    __duduReadingP2B:{version:1,policyId:'personal-reading-v1',expPerMinute:2,dailyMaxMinutes:180,lifetimeObservedMs:600000},
+                    __duduReadingP2B:{version:1,policyId:'personal-reading-v1',expPerMinute:2,dailyMaxMinutes:180,lifetimeObservedMs:600000,days:{}},
                     __duduCultivationT1:{version:1,formulaVersion:'c2-draft-v1',epoch:'prospective-v1',sourcePolicyId:'personal-reading-v1',originMs:0,cursorMs:600000,progress:{index:1,balance:0,spent:20,lifetime:20,failedAttempts:0,complete:false}}
                   },collectedCharacters:{}
                 })}),
@@ -142,7 +142,17 @@ assert.equal(await c4.locator('#cultivation-text').evaluate(n=>n.hidden),true);
 assert.match(await c4.locator('#c4-character-amount').textContent(),/Cấp 12 · 80 EXP.*Tu Vi 0 \/ 22.*đang khóa/);
 assert.equal(await page.locator('#cultivation-character-c4').getAttribute('data-c4-source'),'recorded');
 assert.equal(await page.locator('#cultivation-character-c4 [data-c4-realm]').textContent(),'Luyện Khí · Tầng 2 · Sơ kỳ');
+assert.equal(await page.locator('#reading-journey-g1 [data-journey-account]').evaluate(n=>n.hidden),false);
+assert.match(await page.locator('#reading-journey-g1 [data-journey-total]').textContent(),/10 phút/);
+assert.equal(await page.evaluate(()=>DuduSharedInventoryBridgeG2.snapshot().equipment),1);
+assert.equal(await page.evaluate(()=>typeof DuduPersonalCultivationGearG3B.run),'undefined');
+assert.equal(await page.evaluate(()=>typeof DuduPersonalCultivationGearG3B.plan),'undefined');
+assert.match(await c4.locator('#tutien-shared-inventory-g2').textContent(),/Kiếm thử/);
+assert.match(await page.locator('#cultivation-gear-g3').textContent(),/Chỉ xem/);
 await page.evaluate(()=>DuduCanonicalProfileP4A3A2.reset());
+assert.equal(await page.locator('#reading-journey-g1 [data-journey-account]').evaluate(n=>n.hidden),true);
+assert.equal(await page.evaluate(()=>DuduSharedInventoryBridgeG2.snapshot().available),false);
+assert.doesNotMatch(await c4.locator('#tutien-shared-inventory-g2').textContent(),/Kiếm thử/);
 assert.equal(await c4.locator('#c4-character-bar').evaluate(n=>n.hidden),true);
 assert.equal(await page.locator('#cultivation-character-c4 progress').evaluate(n=>n.hidden),true);
 assert.doesNotMatch(await c4.locator('#c4-character-amount').textContent(),/80 EXP|Tu Vi 0/);

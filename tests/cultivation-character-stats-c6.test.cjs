@@ -74,5 +74,5 @@ test('C6 immutable preview snapshot, no power multiplier or profile mutation',as
  const {damage}=await import('../prototypes/tutien-combat-s/combat-core.mjs');assert.equal(damage(s.character.attack,1,10),22);
  d.inventory=[];assert.equal(s.character.attack,32);
  const h=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
- assert.doesNotMatch(h,/cultivation-character-stats-c6\.js/);assert.doesNotMatch(h,/personal-cultivation-gear-g3b\.js/);
+ assert.doesNotMatch(h,/cultivation-character-stats-c6\.js/);assert.match(h,/personal-cultivation-gear-g3b\.js\?v=c8-readonly-1/);
 });

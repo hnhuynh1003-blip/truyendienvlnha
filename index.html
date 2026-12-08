@@ -129,7 +129,7 @@
   <script src="js/cultivation-progression-c2-preview.js?v=c3-1"></script>
   <script src="js/personal-cultivation-reading-c3.js?v=c3-1"></script>
   <script src="js/cultivation-character-c4.js?v=1"></script>
-  <script src="js/auth-v2.js?v=epub-perf-r1-p4a3a2-1-c4"></script>
+  <script src="js/auth-v2.js?v=epub-perf-r1-p4a3a2-1-c8"></script>
   <script src="js/personal-transaction-error-c416.js?v=c416-1"></script>
   <script src="js/npc-context-v56-10.js?v=56-10"></script>
   <script src="js/npc-reply-style-v56-12.js?v=56-12"></script>
@@ -173,7 +173,11 @@
   <script src="js/personal-arcade-exchange-v1.js?v=xu-quote-2"></script>
   <script src="js/personal-spark-exchange-v1.js?v=spark-bridge-1"></script>
   <script src="js/story-market-v43.js?v=1"></script>
-  <script src="js/inventory-model-v42.js?v=44-1&amp;f43=1&amp;f44=1"></script>
+  <script src="js/personal-cultivation-gear-g3b.js?v=c8-readonly-1"></script>
+  <script src="js/inventory-model-v42.js?v=44-1-c8&amp;f43=1&amp;f44=1"></script>
+  <script src="js/reading-journey-g1.js?v=c8-1"></script>
+  <script src="js/shared-inventory-g2.js?v=c8-1"></script>
+  <script src="js/cultivation-integrated-c8.js?v=1"></script>
   <script src="js/item-profile-s1b4.js?v=s1b4-p0-1"></script>
   <script src="js/inventory-trade-v43-9.js?v=44-9"></script>
   <script src="js/gift-recipient-v44.js?v=1"></script>
@@ -1362,6 +1366,22 @@
           <small data-c4-hint role="status">Chưa có tiến trình xác nhận.</small>
           <button type="button" class="btn" disabled onclick="openPhoneApp('system')">Vào Động Phủ</button>
         </section>
+        <section id="reading-journey-g1" class="dudu-cultivation-c4" aria-labelledby="reading-journey-g1-title">
+          <strong id="reading-journey-g1-title">Hành trình đọc</strong>
+          <small data-journey-status role="status">Đăng nhập để xem tiến trình.</small>
+          <div data-journey-account hidden>
+            <p data-journey-day></p>
+            <progress data-journey-bar max="1" value="0" hidden aria-label="Thời gian đọc hôm nay UTC"></progress>
+            <small data-journey-total></small>
+          </div>
+          <div class="dudu-c8-gear-grid">
+            <button type="button" class="btn" onclick="openPhoneApp('stories')">Đọc truyện</button>
+            <button type="button" class="btn" data-journey-personal disabled onclick="openPhoneApp('inventory')">Kho chung</button>
+            <button type="button" class="btn" data-journey-personal disabled onclick="openPhoneApp('quests')">Nhiệm vụ</button>
+            <button type="button" class="btn" data-journey-personal disabled onclick="openPhoneApp('cultivation-gear')">Pháp Khí Các</button>
+          </div>
+          <small>Tu Vi chưa kích hoạt. Phó bản vẫn là bản thử; không dùng tài sản thật.</small>
+        </section>
         <div id="profile-guest-tip" class="dudu-v27-profile-tip" style="display:none;">Đang xem với tư cách khách; đăng nhập để đồng bộ tiến trình.</div>
         <details class="dudu-v27-details dudu-v27-library">
           <summary>📚 Thống kê thư viện <span class="dudu-v27-more-hint">Dùng chung</span></summary>
@@ -1393,6 +1413,11 @@
           <span class="dudu-c438-header-mark">DUDU ARCADE</span>
         </div>
         <div id="dudu-treasure-content-c438" aria-label="Danh mục báu vật bốn game"></div>
+      </div>
+
+      <div class="phone-sub-app" id="phone-app-cultivation-gear">
+        <div class="phone-app-header"><button type="button" class="phone-back-btn" onclick="openPhoneApp('profile')" aria-label="Về hồ sơ">‹</button><span>Pháp Khí Các</span><span></span></div>
+        <div id="cultivation-gear-g3" style="padding:12px;overflow-y:auto;flex:1;min-height:0"></div>
       </div>
 
       <!-- APP: KHO ĐỒ -->
@@ -3560,7 +3585,7 @@
     (function installCanonicalProfileP4A3A2(){
       const engine=window.DuduProfileReconciliationP4A3A2;
       if(!engine)return;
-      let cultivationStore=null;
+      let cultivationStore=null,integratedStore=null;
       const fields=['currency','exp','level','inventory','quests','questV437','questsDayV43',
         'readRewards','dailyReadLog','lootedChapters','storyStates','collectedCharacters','honorV1','title'];
       const controller=engine.create({
@@ -3577,6 +3602,7 @@
           // phone appearance and unsaved editor preferences untouched.
           for(const key of fields)if(Object.hasOwn(data,key))userProfile[key]=data[key];
           cultivationStore?.publish(controller.capture(),data);
+          integratedStore?.publish(controller.capture(),data);
           const preferences=window.DuduProfileSaveC23?.reconcileConfirmedPreferences?.(uid,data,userProfile,preferenceFence);
           if(preferences)Object.assign(userProfile,preferences);
           const cooldown=data.storyStates?.__duduPersonalProgressC23?.lastGlobalLootAt;
@@ -3624,9 +3650,18 @@
           enabled:window.DuduPersonalReadingRewardP2B?.cultivationEnabled?.()===true};
         return cultivationStore?.read(ticket,scope)||api?.neutral(scope.sandbox?'sandbox':scope.signedIn?'pending':'guest')||{status:scope.sandbox?'sandbox':'unavailable'};
       }
+      function integratedView(){
+        const ticket=controller.capture(),api=window.DuduCultivationIntegratedC8;
+        const scope={sandbox:IS_SANDBOX_MODE,signedIn:!!DuduAuth.uid(),ready:DuduAuth.isReady(),
+          sync:ticket?controller.status(ticket).status:'inactive',
+          policy:window.DuduPersonalReadingPolicyP2C?.policy,now:Date.now()};
+        return integratedStore?.read(ticket,scope)||api?.unavailable(scope.sandbox)||{ready:false,journey:{available:false},inventory:{available:false,items:[]},gear:null};
+      }
       function refreshCultivation(){
         const api=window.DuduCultivationCharacterC4;
         api?.renderPhone(document,cultivationView());
+        refreshReadingJourneyG1();
+        window.DuduTuTienIntegT0?.refreshSharedInventory?.();
         window.dispatchEvent(new Event('dudu-cultivation-c4-changed'));
         window.DuduCultivationT0?.refreshIdentity?.();
       }
@@ -3643,10 +3678,12 @@
           const ticket=controller.begin(uid,identity);
           cultivationStore=window.DuduCultivationCharacterC4?.create()||null;
           cultivationStore?.begin(ticket,confirmedData);
+          integratedStore=window.DuduCultivationIntegratedC8?.create()||null;
+          integratedStore?.begin(ticket,confirmedData);
           safePaint();return ticket;
         },
-        reset(){cultivationStore?.clear();cultivationStore=null;controller.reset();safePaint();},
-        capture:controller.capture,current,cultivationView,
+        reset(){integratedStore?.clear();integratedStore=null;cultivationStore?.clear();cultivationStore=null;controller.reset();safePaint();},
+        capture:controller.capture,current,cultivationView,integratedView,
         refreshCultivation,
         diagnosticStatus:()=>controller.status(controller.capture()).status==='session-changed'?'inactive':controller.status(controller.capture()).status,
         afterCommit(ticket){return show(controller.afterCommit(ticket),ticket);},
@@ -6207,6 +6244,8 @@ document.getElementById('phone-home-screen').style.display = 'none';
 
       if (appName === 'stories') {
         renderPhoneStoryListV29();
+      } else if (appName === 'cultivation-gear' || appName === 'profile') {
+        refreshReadingJourneyG1();
       } else if (appName === 'codex') {
         moveNpcProgressV31();
         renderCodexDropdown();
@@ -7474,7 +7513,19 @@ document.getElementById('phone-home-screen').style.display = 'none';
       }catch(_){/* Malformed external storage data never erases the local library. */}
     });
 
+    function refreshReadingJourneyG1(){
+      const state=window.DuduCanonicalProfileP4A3A2?.integratedView?.()||window.DuduCultivationIntegratedC8?.unavailable(IS_SANDBOX_MODE);
+      if(!state)return;
+      window.DuduReadingJourneyG1?.renderState(document,state.journey);
+      window.DuduCultivationIntegratedC8?.renderGear(document,state);
+    }
+    window.DuduSharedInventoryBridgeG2=Object.freeze({
+      snapshot(){return window.DuduCanonicalProfileP4A3A2?.integratedView?.().inventory||{available:false,items:[]};},
+      open(){if(!this.snapshot().available)return false;openPhoneApp('inventory');return true;},
+      openGearPreview(){openPhoneApp('cultivation-gear');}
+    });
     function updatePhoneUI() {
+      refreshReadingJourneyG1();
       window.DuduCultivationCharacterC4?.renderPhone(document,window.DuduCanonicalProfileP4A3A2?.cultivationView());
       renderPhoneWallpaperV27();
       userProfile.level = Math.max(1, parseInt(userProfile.level) || 1);
@@ -10241,10 +10292,10 @@ document.getElementById('phone-home-screen').style.display = 'none';
   <script src="js/site-shell-v60.js?v=sonha-art-v3-1&amp;pause=c446c-1&amp;t0=1"></script>
 <script src="js/library-intake-v1.js?v=lib1-ui3"></script>
 <script src="js/cultivation-t0.js?v=retired-1-c4"></script>
-<link rel="stylesheet" href="css/tutien-integ-t0.css?v=exploration-layout-20261117-c4">
+<link rel="stylesheet" href="css/tutien-integ-t0.css?v=c8-1">
 <link rel="stylesheet" href="css/cyber-phone-host-ui-r1.css?v=tutien-only-1">
 <script src="js/cyber-phone-host-ui-r1.js?v=1"></script>
-<script src="js/tutien-integ-t0.js?v=exploration-layout-20261117-c4"></script>
+<script src="js/tutien-integ-t0.js?v=c8-1"></script>
 <script src="js/phone-app-contract-v67.js?v=67-arcade-wallet-1&amp;t0=1"></script>
 <script src="js/phone-lifecycle-v67-1.js?v=67-arcade-wallet-1"></script>
 <script src="js/dudu-messenger-v67-2.js?v=67-2"></script>

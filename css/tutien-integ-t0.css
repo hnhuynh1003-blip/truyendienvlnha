@@ -31,3 +31,5 @@ body.dudu-phone-v11 #cyber-phone #phone-app-system #dudu-v69-system-view.tutien-
 .dudu-cultivation-c4 progress{width:100%;height:8px;accent-color:var(--gold,#b49450)}
 .dudu-cultivation-c4 progress[hidden]{display:none!important}
 .dudu-cultivation-c4 button{min-height:44px;white-space:normal}
+
+.dudu-c8-gear-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;overflow-wrap:anywhere}.dudu-c8-gear-grid section{padding:10px;border:1px solid #657d72;border-radius:8px}.dudu-c8-gear-grid button{min-height:44px;white-space:normal}
