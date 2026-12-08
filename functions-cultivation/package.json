@@ -1,0 +1,9 @@
+{
+  "name": "dudu-cultivation-service",
+  "private": true,
+  "engines": {"node": "22"},
+  "main": "dist/index.cjs",
+  "scripts": {"build": "esbuild entry.mjs --bundle --platform=node --target=node22 --format=cjs --external:firebase-admin/* --external:firebase-functions/* --outfile=dist/index.cjs"},
+  "dependencies": {"firebase-admin": "^13.0.0", "firebase-functions": "^6.0.0"},
+  "devDependencies": {"esbuild": "0.28.2"}
+}

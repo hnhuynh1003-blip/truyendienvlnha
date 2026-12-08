@@ -62,8 +62,11 @@ async function verifyEvidence({rawBytes,timestamp,signature,secret,now}){
     typeof signature!=='string'||!HEX.test(signature)||
     !validTime(now)||Math.abs(Number(timestamp)-now)>SIGNATURE_SKEW_MS)
     return null;
+ // Keep verification and the durable receipt bound to one immutable input.
+ const payload=new Uint8Array(rawBytes);
  let raw;
- try{raw=decoder.decode(rawBytes);}catch{return null;}
+ try{raw=decoder.decode(payload);}catch{return null;}
+ if(payload[0]===0xef&&payload[1]===0xbb&&payload[2]===0xbf)return null;
  const ev=normalizeEvidence(raw,now);
  if(!ev||!globalThis.crypto?.subtle)return null;
  try{
@@ -72,7 +75,7 @@ async function verifyEvidence({rawBytes,timestamp,signature,secret,now}){
   const ok=await crypto.subtle.verify('HMAC',key,unhex(signature),
     encoder.encode(timestamp+'.'+raw));
   if(!ok)return null;
-  const digest=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',rawBytes)));
+  const digest=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',payload)));
   return {evidence:ev,digest};
  }catch{return null;}
 }
@@ -96,6 +99,14 @@ export class G1VerifiedReadingLedger{
    'received_at INTEGER NOT NULL)');
   sql.exec('CREATE INDEX IF NOT EXISTS g1_read_windows_scope ON '+
    'g1_read_windows(uid,progress_epoch,started_at,ended_at)');
+ }
+ // Private consumer reads the committed row, never a browser-supplied duration.
+ acceptedWindow(uid,eventId){
+  if(!validId(uid)||!validId(eventId,PROOF))return null;
+  const row=rows(this.#sql,
+   'SELECT event_id,uid,digest,progress_epoch,started_at,ended_at,active_ms '+
+   'FROM g1_read_windows WHERE uid=? AND event_id=?',uid,eventId)[0];
+  return row?Object.freeze({...row}):null;
  }
  async ingestSignedEvidence(envelope={}){
   const now=this.#now();

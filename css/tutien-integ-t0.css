@@ -23,3 +23,13 @@ body.dudu-phone-v11 #cyber-phone #phone-app-system #dudu-v69-system-view.tutien-
 .tutien-loading-view button[hidden]{display:none}
 /* Keep the existing Tu Tien title, Back and Cyber Phone close visible. */
 #cyber-phone.tutien-exploration-open #phone-app-system>.phone-app-header{margin-bottom:0}
+
+/* C4 profile: reuse the existing Phone palette and compact card spacing. */
+.dudu-cultivation-c4{display:grid;gap:6px;min-width:0;padding:12px;border:1px solid var(--gold,#b49450);border-radius:12px;font-size:12px;overflow-wrap:anywhere}
+.dudu-c4-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.dudu-cultivation-c4 [data-c4-realm]{color:var(--gold,#b49450)}
+.dudu-cultivation-c4 progress{width:100%;height:8px;accent-color:var(--gold,#b49450)}
+.dudu-cultivation-c4 progress[hidden]{display:none!important}
+.dudu-cultivation-c4 button{min-height:44px;white-space:normal}
+
+.dudu-c8-gear-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;overflow-wrap:anywhere}.dudu-c8-gear-grid section{padding:10px;border:1px solid #657d72;border-radius:8px}.dudu-c8-gear-grid button{min-height:44px;white-space:normal}

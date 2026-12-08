@@ -85,6 +85,8 @@
     admin = false;
     currentUsername = '';
     userProfile = JSON.parse(defaultProfile);
+    window.DuduReadingJourneyG1?.clear(document);
+    window.DuduTuTienIntegT0?.refreshSharedInventory?.();
     chatHistories = {};
     activeChatNovelId = null;
     lastInviteCode = '';
@@ -401,7 +403,11 @@
       // The server document is the comparison baseline. Local defaults or
       // device backups are never authority to overwrite a newer profile.
       window.DuduProfileSaveC23?.begin?.(account.uid, cloudData);
-      window.DuduCanonicalProfileP4A3A2?.begin(account.uid,account);
+      // C4 may display only a server-confirmed existing profile. A local
+      // backup, SDK cache or just-created profile is not a confirmed read.
+      const cultivationConfirmed=snapshot.exists===true&&(snapshot.source==='rest'||
+        snapshot.metadata?.fromCache===false&&snapshot.metadata?.hasPendingWrites===false);
+      window.DuduCanonicalProfileP4A3A2?.begin(account.uid,account,cultivationConfirmed?cloudData:null);
       profileError = '';
       if (btn) btn.textContent = '👤 ' + label;
       if (prof) prof.textContent = 'Firebase UID: ' + account.uid.slice(0, 8) + '…';

@@ -1,0 +1,39 @@
+name: Cultivation confirmed reading and Rules
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'security/firestore-cultivation-candidate.rules'
+      - 'firebase.cultivation-emulator.json'
+      - 'cloudflare/src/*reading*.mjs'
+      - 'cloudflare/tests/fixtures/signed-reading-ledger.mjs'
+      - 'functions-cultivation/**'
+      - 'prototypes/tutien-combat-s/combat-core.mjs'
+      - 'cloudflare/src/cultivation-*.mjs'
+      - 'js/*cultivation*.js'
+      - 'js/personal-reading-reward-p2b.js'
+      - 'tests/cultivation-c8b-emulator.test.cjs'
+      - 'tests/browser-cultivation-emulator.cjs'
+      - '.github/workflows/cultivation-emulator.yml'
+permissions:
+  contents: read
+jobs:
+  firestore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci --prefix functions-cultivation && npm --prefix functions-cultivation run build
+      - run: npm install --prefix "$RUNNER_TEMP/c8b" --no-audit --no-fund firebase@12.6.0 @firebase/rules-unit-testing@5.0.0 firebase-tools@15.36.0 playwright@1.56.1
+      - run: |
+          export NODE_PATH="$RUNNER_TEMP/c8b/node_modules"
+          "$NODE_PATH/.bin/playwright" install chromium --with-deps
+          export C8B_EMULATOR=1 C8B_BROWSER=1
+          "$NODE_PATH/.bin/firebase" --config firebase.cultivation-emulator.json --project demo-dudu-c8b emulators:exec --only firestore "node --test tests/cultivation-c8b-emulator.test.cjs"
