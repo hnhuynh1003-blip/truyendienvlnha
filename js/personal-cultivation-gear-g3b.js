@@ -4,7 +4,11 @@
 (function(root,factory){
  const api=factory();
  if(typeof module==='object'&&module.exports)module.exports=api;
- if(root)root.DuduPersonalCultivationGearG3B=api;
+ // C8 browser surface is read-only until combined release approval.
+ if(root)root.DuduPersonalCultivationGearG3B=Object.freeze({
+  META:api.META,SOURCE:api.SOURCE,SLOTS:api.SLOTS,CATALOG:api.CATALOG,
+  productFor:api.productFor,snapshot:api.snapshot
+ });
 })(typeof window!=='undefined'?window:null,function(){
  'use strict';
  const META='__duduCultivationGearG3B',SOURCE='DUDU_CULTIVATION_SHOP_G3B',MAX_ITEMS=500;
