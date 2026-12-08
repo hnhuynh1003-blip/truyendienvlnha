@@ -62,8 +62,11 @@ async function verifyEvidence({rawBytes,timestamp,signature,secret,now}){
     typeof signature!=='string'||!HEX.test(signature)||
     !validTime(now)||Math.abs(Number(timestamp)-now)>SIGNATURE_SKEW_MS)
     return null;
+ // Keep verification and the durable receipt bound to one immutable input.
+ const payload=new Uint8Array(rawBytes);
  let raw;
- try{raw=decoder.decode(rawBytes);}catch{return null;}
+ try{raw=decoder.decode(payload);}catch{return null;}
+ if(payload[0]===0xef&&payload[1]===0xbb&&payload[2]===0xbf)return null;
  const ev=normalizeEvidence(raw,now);
  if(!ev||!globalThis.crypto?.subtle)return null;
  try{
@@ -72,7 +75,7 @@ async function verifyEvidence({rawBytes,timestamp,signature,secret,now}){
   const ok=await crypto.subtle.verify('HMAC',key,unhex(signature),
     encoder.encode(timestamp+'.'+raw));
   if(!ok)return null;
-  const digest=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',rawBytes)));
+  const digest=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',payload)));
   return {evidence:ev,digest};
  }catch{return null;}
 }

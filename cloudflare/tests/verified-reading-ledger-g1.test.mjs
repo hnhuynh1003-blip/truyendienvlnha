@@ -70,6 +70,23 @@ test('G1 stays private with no public route, issuer or reward API',()=>{
  assert.doesNotMatch(src,/\bawardTuVi:\s*[1-9]/);
 });
 
+test('receipt digest stays bound to the signed payload during asynchronous verification',async()=>{
+ const f=fixture(),event=f.base(),envelope=await f.sign(event);
+ const pending=f.ledger.ingestSignedEvidence(envelope);
+ envelope.rawBytes.fill(0);
+ assert.equal((await pending).ok,true);
+ const replay=await f.ledger.ingestSignedEvidence(await f.sign(event));
+ assert.equal(replay.alreadyProcessed,true);
+ assert.equal(f.count(),1);
+});
+
+test('unsigned UTF-8 byte order mark cannot change receipt identity',async()=>{
+ const f=fixture(),envelope=await f.sign(f.base());
+ envelope.rawBytes=Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),envelope.rawBytes]);
+ assert.equal((await f.ledger.ingestSignedEvidence(envelope)).code,'invalid-attestation');
+ assert.equal(f.count(),0);
+});
+
 test('signed authoritative window stored once, retry idempotent, no EXP or Tu Vi',async()=>{
  const f=fixture(),envelope=await f.sign(f.base());
  const first=await f.ledger.ingestSignedEvidence(envelope);
