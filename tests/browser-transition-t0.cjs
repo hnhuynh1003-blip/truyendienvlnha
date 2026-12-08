@@ -56,8 +56,12 @@ const assert = require('node:assert/strict');
           const firestore = function() {
             return {collection(name) { return {doc(id) {
               return {
-                get:async () => ({exists:name==='profiles_v2',data:()=>({
-                  username:id, name:'Reader', role:'admin', storyStates:{},collectedCharacters:{}
+                get:async () => ({exists:name==='profiles_v2',metadata:{fromCache:false,hasPendingWrites:false},data:()=>({
+                  username:id, name:'Reader', role:'admin', level:12, exp:80, currency:100,
+                  storyStates:{
+                    __duduReadingP2B:{version:1,policyId:'personal-reading-v1',expPerMinute:2,dailyMaxMinutes:180,lifetimeObservedMs:600000},
+                    __duduCultivationT1:{version:1,formulaVersion:'c2-draft-v1',epoch:'prospective-v1',sourcePolicyId:'personal-reading-v1',originMs:0,cursorMs:600000,progress:{index:1,balance:0,spent:20,lifetime:20,failedAttempts:0,complete:false}}
+                  },collectedCharacters:{}
                 })}),
                 set:async () => {throw new Error('Mock should not write production');},
                 onSnapshot:fn => { setTimeout(()=>fn({exists:false}),0);return ()=>{}; }
@@ -80,6 +84,8 @@ const assert = require('node:assert/strict');
     // Guest can read public novels without a forced login prompt.
     assert.notEqual(await page.locator('#auth-modal').evaluate(el => el.style.display), 'flex');
     assert.equal(await page.locator('#stat-personal-reading').innerText(), '0');
+    assert.equal(await page.locator('#cultivation-character-c4').getAttribute('data-c4-source'),'guest');
+    assert.equal(await page.locator('#cultivation-character-c4 progress').evaluate(n=>n.hidden),true);
     await page.locator('#account-status-btn').click();
     await page.waitForFunction(() => document.getElementById('auth-modal').style.display === 'flex');
     assert.equal(await page.locator('#auth-email').inputValue(), '');
@@ -126,6 +132,19 @@ const assert = require('node:assert/strict');
 await page.frameLocator('#tutien-integ-frame').locator('#home-screen[data-visual-ready="true"]').waitFor({timeout:15000});
 assert.equal(await page.frameLocator('#tutien-integ-frame').locator('.vis-character').evaluate(async i=>{await i.decode();return i.naturalWidth>0;}),true);
 assert.equal(await page.frameLocator('#tutien-integ-frame').locator('#breakthrough').isDisabled(),true);
+await page.waitForFunction(()=>document.getElementById('tutien-integ-frame')?.style.visibility==='visible');
+const c4=page.frameLocator('#tutien-integ-frame');
+assert.equal(await c4.locator('#c4-character-realm').textContent(),'Luyện Khí · Tầng 2 · Sơ kỳ');
+assert.equal(await c4.locator('#c4-character-bar').evaluate(n=>n.max),22);
+assert.equal(await c4.locator('#realm-view').evaluate(n=>n.hidden),true);
+assert.equal(await c4.locator('#cultivation-text').evaluate(n=>n.hidden),true);
+assert.match(await c4.locator('#c4-character-amount').textContent(),/Cấp 12 · 80 EXP.*Tu Vi 0 \/ 22.*đang khóa/);
+assert.equal(await page.locator('#cultivation-character-c4').getAttribute('data-c4-source'),'recorded');
+assert.equal(await page.locator('#cultivation-character-c4 [data-c4-realm]').textContent(),'Luyện Khí · Tầng 2 · Sơ kỳ');
+await page.evaluate(()=>DuduCanonicalProfileP4A3A2.reset());
+assert.equal(await c4.locator('#c4-character-bar').evaluate(n=>n.hidden),true);
+assert.equal(await page.locator('#cultivation-character-c4 progress').evaluate(n=>n.hidden),true);
+assert.doesNotMatch(await c4.locator('#c4-character-amount').textContent(),/80 EXP|Tu Vi 0/);
 assert.equal(await page.evaluate(()=>JSON.stringify(userProfile)),before);
 await page.evaluate(()=>{DuduTuTienIntegT0.unmount();DuduCultivationT0.render();});
 assert.equal(await page.getByRole('button',{name:'Thiên Mệnh cũ',exact:true}).count(),0);assert.equal(await page.evaluate(()=>JSON.stringify(userProfile)),before);assert.equal(await page.locator('.t0-shared-avatar').count(),1);assert.equal(await page.evaluate(()=>DuduCultivationIdentityT0.snapshot().exp),await page.evaluate(()=>userProfile.exp));assert.match(await page.evaluate(()=>DuduCultivationT0.schema.legacy.expPolicy),/single profile EXP/);for(const width of [320,390,1280]){await page.setViewportSize({width,height:844});await page.waitForTimeout(350);const layout=await page.evaluate(()=>({width:innerWidth,phone:document.getElementById('cyber-phone').getBoundingClientRect().toJSON(),panel:document.querySelector('.t0-transition').getBoundingClientRect().toJSON(),buttons:[...document.querySelectorAll('.t0-transition button')].map(b=>b.getBoundingClientRect().toJSON())}));assert.ok(layout.phone.left>=0&&layout.phone.right<=layout.width+1,JSON.stringify(layout));assert.ok(layout.panel.left>=layout.phone.left&&layout.panel.right<=layout.phone.right+1,JSON.stringify(layout));assert.ok(layout.buttons.every(b=>b.left>=layout.phone.left&&b.right<=layout.phone.right+1&&b.height>=44),JSON.stringify(layout));}await page.evaluate(()=>openPhoneApp('core-console'));assert.equal(await page.evaluate(()=>DuduFeaturesT0.worlds),false);
