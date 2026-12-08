@@ -20,15 +20,15 @@
   current.style.visibility='hidden';current.setAttribute('aria-hidden','true');current.setAttribute('aria-busy','true');
   current.src=new URL('prototypes/tutien-combat-s/module/index.html?waves=1&presentation=pages-r2-20261113',appBase).href;
   current.setAttribute('sandbox','allow-scripts allow-same-origin');current.referrerPolicy='no-referrer';
-  let active=true,interval=null,deadline=null,decoding=false;
+  let active=true,interval=null,deadline=null,decoding=false,disposeCultivation=null;
   const stop=()=>{root.clearInterval(interval);root.clearTimeout(deadline);};
-  cleanup=()=>{active=false;stop();loading.remove();host.classList.remove('tutien-loading','tutien-home-stage');};
+  cleanup=()=>{active=false;stop();disposeCultivation?.();disposeCultivation=null;loading.remove();host.classList.remove('tutien-loading','tutien-home-stage');};
   const fail=()=>{if(!active)return;stop();status.textContent='Chưa tải được Động Phủ. Bạn có thể thử lại.';retry.hidden=false;loading.dataset.state='error';};
   deadline=root.setTimeout(fail,30000);
   current.addEventListener('load',()=>{
    if(!active||frame!==current)return;const child=current.contentDocument;if(!child){fail();return;}
    child.documentElement.classList.add('cyber-phone-embedded');let styles=0;
-   for(const file of ['tutien-integ-t0-frame.css?v=vis-ux-r2','tutien-qiankun-vis-t2.css?v=1','tutien-nav-skin-r1.css?v=1','tutien-equipment-vis-t2e.css?v=1']){
+   for(const file of ['tutien-integ-t0-frame.css?v=vis-ux-r2-c4','tutien-qiankun-vis-t2.css?v=1','tutien-nav-skin-r1.css?v=1','tutien-equipment-vis-t2e.css?v=1']){
     const link=child.createElement('link');link.rel='stylesheet';link.href=new URL('css/'+file,appBase).href;link.onload=()=>styles++;link.onerror=fail;child.head.append(link);
    }
    const skin=child.createElement('script');skin.type='module';skin.src=new URL('js/tutien-vis-t1.mjs?v=exploration-layout-20261117',appBase).href;skin.onerror=fail;child.head.append(skin);
@@ -37,7 +37,17 @@
     const images=[child.querySelector('.vis-cave'),child.querySelector('.vis-character')];
     if(images.some(i=>!i||!i.complete))return;if(images.some(i=>!i.naturalWidth)){fail();return;}
     decoding=true;Promise.all(images.map(i=>i.decode())).then(()=>root.requestAnimationFrame(()=>{
-     if(!active||frame!==current||loading.dataset.state==='error')return;stop();current.style.visibility='visible';current.removeAttribute('aria-hidden');current.setAttribute('aria-busy','false');host.classList.remove('tutien-loading');loading.remove();
+     if(!active||frame!==current||loading.dataset.state==='error')return;
+     const view=()=>root.DuduCanonicalProfileP4A3A2?.cultivationView?.()||
+       {status:root.document.body.classList.contains('dudu-sandbox-mode')?'sandbox':'unavailable'};
+     const api=root.DuduCultivationCharacterC4;
+     if(!api&&view().status!=='sandbox'){fail();return;}
+     if(api)disposeCultivation=api.mountFrame(child,{read:view,subscribe:fn=>{
+       root.addEventListener('dudu-cultivation-c4-changed',fn);
+       root.addEventListener('dudu-auth-state-changed',fn);
+       return ()=>{root.removeEventListener('dudu-cultivation-c4-changed',fn);root.removeEventListener('dudu-auth-state-changed',fn);};
+     }});
+     stop();current.style.visibility='visible';current.removeAttribute('aria-hidden');current.setAttribute('aria-busy','false');host.classList.remove('tutien-loading');loading.remove();
     })).catch(fail);
    },50);
   },{once:true});
