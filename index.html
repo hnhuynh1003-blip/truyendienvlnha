@@ -125,6 +125,10 @@
   <script src="js/runtime-diagnostics-cp012.js?v=cp012-1"></script>
   <script src="js/account-approval-v1.js?v=auth-a1"></script>
   <script src="js/account-invite-r11.js?v=r11-1"></script>
+  <script src="js/cultivation-realm-registry-v1.js?v=c3-1"></script>
+  <script src="js/cultivation-progression-c2-preview.js?v=c3-1"></script>
+  <script src="js/personal-cultivation-reading-c3.js?v=c3-1"></script>
+  <script src="js/cultivation-character-c4.js?v=1"></script>
   <script src="js/auth-v2.js?v=epub-perf-r1-p4a3a2-1-c4"></script>
   <script src="js/personal-transaction-error-c416.js?v=c416-1"></script>
   <script src="js/npc-context-v56-10.js?v=56-10"></script>
@@ -3643,6 +3647,7 @@
         },
         reset(){cultivationStore?.clear();cultivationStore=null;controller.reset();safePaint();},
         capture:controller.capture,current,cultivationView,
+        refreshCultivation,
         diagnosticStatus:()=>controller.status(controller.capture()).status==='session-changed'?'inactive':controller.status(controller.capture()).status,
         afterCommit(ticket){return show(controller.afterCommit(ticket),ticket);},
         retry(){const ticket=controller.capture();return show(controller.retry(ticket),ticket);}
@@ -10222,11 +10227,12 @@ document.getElementById('phone-home-screen').style.display = 'none';
 <script src="js/library-reader-preferences-l2c.js?v=l2b-1"></script>
 <script src="js/reader-background-r1.js?v=r1-2-p1&amp;ui=t1-1"></script>
 <script src="js/personal-reading-clock-p2a.js?v=1"></script>
-<script src="js/cultivation-realm-registry-v1.js?v=c3-1"></script>
-<script src="js/cultivation-progression-c2-preview.js?v=c3-1"></script>
-<script src="js/personal-cultivation-reading-c3.js?v=c3-1"></script>
 <script src="js/personal-reading-reward-p2b.js?v=3-c3-off"></script>
-<script src="js/cultivation-character-c4.js?v=1"></script>
+<script>
+  // Paint once all modules and the Auth/canonical bridge are present. The
+  // early imports above also protect Auth callbacks occurring during parsing.
+  document.addEventListener('DOMContentLoaded',()=>window.DuduCanonicalProfileP4A3A2?.refreshCultivation?.(),{once:true});
+</script>
 <script src="js/personal-reading-policy-p2c.js?v=2"></script>
 <script src="js/personal-reading-slots-p2c.js?v=4"></script>
 <script src="js/personal-r2-chapter-loot-p3.js?v=2-cp013"></script>

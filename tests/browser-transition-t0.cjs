@@ -84,6 +84,7 @@ const assert = require('node:assert/strict');
     // Guest can read public novels without a forced login prompt.
     assert.notEqual(await page.locator('#auth-modal').evaluate(el => el.style.display), 'flex');
     assert.equal(await page.locator('#stat-personal-reading').innerText(), '0');
+    await page.waitForFunction(()=>document.getElementById('cultivation-character-c4')?.dataset.c4Source==='guest');
     assert.equal(await page.locator('#cultivation-character-c4').getAttribute('data-c4-source'),'guest');
     assert.equal(await page.locator('#cultivation-character-c4 progress').evaluate(n=>n.hidden),true);
     await page.locator('#account-status-btn').click();
