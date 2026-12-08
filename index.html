@@ -2873,8 +2873,17 @@
         l6R2PreviewClient?.invalidateCatalog();
       },
       loadV49:()=>DuduEpubProductionV49.publicBooks(db),
+      verifyR2Access:l6R2PreviewClient?options=>l6R2PreviewClient.verifyCatalogAccess(options):null,
       loadR2:l6R2PreviewClient?options=>l6R2PreviewClient.listPublished({...options,onTiming:sample=>{if(sample.stage==='token')window.DuduCatalogPerfMeasurements={...(window.DuduCatalogPerfMeasurements||{}),last_token_ms:sample.duration_ms};}}):null,
       onBooks:books=>{
+        const priorBook=novels[selectedNovelIndex];
+        const readerOpen=document.getElementById('reader-view')?.style.display==='block';
+        const coverOpen=document.getElementById('cover-view')?.style.display==='block';
+        if((readerOpen||coverOpen)&&priorBook?._cloudV49&&!books.some(b=>b.id===priorBook.id)){
+          l6R2MediaBridge?.clearChapter();
+          if(window.DuduSiteV60?.navigate)window.DuduSiteV60.navigate('library');
+          else goHome();
+        }
         epubPublishedBooksV49=books;
         mergeEpubCloudBooksV49();
         // Keep the viewport anchor across incremental catalog renders.
@@ -2950,13 +2959,13 @@
     }
     window.duduSyncEpubAccessR11=allowed=>{
       if(IS_SANDBOX_MODE||!window.DUDU_ACCOUNT_APPROVAL_V1_READY)return;
+      const activeEpub=Boolean(novels[selectedNovelIndex]?._cloudV49);
       if(!allowed){epubCatalogPerfR1.invalidate();l6R2PreviewClient?.invalidateCatalog();l6R2MediaBridge?.dispose();l6R2MediaBridge=null;}
       if(allowed){void refreshEpubCloudBooksV49();return;}
       // Revocation invalidates cached synopsis and private cover URLs.
       librarySynopsisIndexL2D.clear();
       synopsisIndexUidL0=null;
       l6R2MediaBridge?.clearAll();
-      const activeEpub=Boolean(novels[selectedNovelIndex]?._cloudV49);
       epubPublishedBooksV49=[];
       mergeEpubCloudBooksV49();
       if(activeEpub && (document.getElementById('reader-view')?.style.display==='block'
@@ -9179,16 +9188,17 @@ document.getElementById('phone-home-screen').style.display = 'none';
         // R2 reader reuses the existing chapter UI; NO Firestore fallback.
         const chapterRequest = pendingBook._r2V1 === true
           ? (l6R2PreviewClient
-              ? l6R2PreviewClient.readChapter(pendingBook,chapterId)
+              ? l6R2PreviewClient.readForLayout(pendingBook,chapterId)
               : Promise.reject(new Error('L6 R2 preview chưa được kích hoạt')))
           : DuduEpubProductionV49.readChapter(db,bookId,chapterId);
         chapterRequest.then(result=>{
-          if(window.DUDU_ACCOUNT_APPROVAL_V1_READY&&
-            (!DuduAuth.isReady()||DuduAuth.uid()!==requestUid))return;
+          if(!DuduAuth.isReady()||DuduAuth.uid()!==requestUid)return;
           if(novels[selectedNovelIndex]?.id!==bookId||
             novels[selectedNovelIndex]?.chapters?.[chIdx]?.id!==chapterId)return;
           if(feedback&&!feedback.success(ticket))return;
-          pendingChapter.content=result.content;
+          const liveBook=novels[selectedNovelIndex];
+          if(liveBook!==pendingBook&&liveBook._r2Revision!==pendingBook._r2Revision){readChapter(chIdx,scrollPos);return;}
+          liveBook.chapters[chIdx].content=result.content;
           readChapter(chIdx,scrollPos);
          }).catch(err=>{
           if(feedback){feedback.fail(ticket,()=>readChapter(chIdx,scrollPos),err,'chapter');return;}
@@ -9238,6 +9248,7 @@ document.getElementById('phone-home-screen').style.display = 'none';
       window.DuduReaderPreferencesL2C?.apply();
       window.DuduReadingReturnC443?.enterHistory(window);
       c443Remember(scrollPos,true);
+      if(novel._r2V1&&DuduAuth.isReady())l6R2PreviewClient?.prefetchNext(novel,chIdx);
       window.DuduReaderShortcutL2F?.reset(window.scrollY);
       window.DuduReaderFocusL2B?.reset(chIdx,novel.chapters.length);
       document.getElementById('floating-reading-bar').style.display='none';

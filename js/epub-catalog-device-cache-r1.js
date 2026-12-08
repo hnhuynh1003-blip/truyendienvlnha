@@ -7,7 +7,7 @@
  function project(books,r2){
   if(!Array.isArray(books)||books.length>5000)fail();const seen=new Set();
   return books.map(b=>{
-   if(!b||!ID.test(b.id||'')||seen.has(b.id)||b._cloudV49!==true||!!b._r2V1!==r2||!Array.isArray(b.chapters)||!b.chapters.length||b.chapters.length>160)fail();seen.add(b.id);
+   if(!b||!ID.test(b.id||'')||seen.has(b.id)||b._cloudV49!==true||!!b._r2V1!==r2||!Array.isArray(b.chapters)||!b.chapters.length||b.chapters.length>(r2?160:5000))fail();seen.add(b.id);
    if(r2&&(!BOOK.test(b.id)||!REV.test(b._r2Revision||'')))fail();
    const chapterIds=new Set(),chapters=b.chapters.map((c,i)=>{if(!ID.test(c?.id||'')||chapterIds.has(c.id)||!Number.isFinite(c.wordCount)||c.wordCount<0||c.wordCount>220000)fail();chapterIds.add(c.id);return {id:c.id,title:text(c.title,140),wordCount:c.wordCount,order:i};});
    const cover=typeof b.coverImage==='string'&&b.coverImage.length<32000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(b.coverImage)?b.coverImage:'';
@@ -26,8 +26,28 @@
   const key=uid=>{if(typeof uid!=='string'||!uid||uid.length>128)fail();return JSON.stringify([scope,uid]);};
   function open(){if(!factory)return Promise.resolve(null);if(!dbPromise)dbPromise=new Promise(resolve=>{
    let settled=false;const finish=db=>{if(settled){db?.close();return;}settled=true;clearTimeout(timer);resolve(db);};
-   const timer=setTimeout(()=>finish(null),timeoutMs);let request;try{request=factory.open('dudu-published-catalog-r1',1);}catch{finish(null);return;}
-   request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains('catalogs'))db.createObjectStore('catalogs');};
+   const timer=setTimeout(()=>finish(null),timeoutMs);let request;try{request=factory.open('dudu-published-catalog-r1',2);}catch{finish(null);return;}
+   request.onupgradeneeded=event=>{
+    const db=request.result;
+    if(event.oldVersion===0){db.createObjectStore('catalogs');return;}
+    const store=request.transaction.objectStore('catalogs');
+    const cursor=store.openCursor();
+    cursor.onsuccess=()=>{
+     const row=cursor.result;
+     if(!row)return;
+     if(typeof row.key==='string'){
+      const record=row.value;
+      for(const name of ['v49','r2']){
+       try{
+        const part=pack(record.uid,record.scope,{v49:[],r2:[],[name]:record[name]},record.savedAt);
+        if(new Blob([JSON.stringify(part)]).size<=16*1024*1024)store.put(part,[row.key,name]);
+       }catch{/* malformed source is fetched again after authorization */}
+      }
+      row.delete();
+     }
+     row.continue();
+    };
+   };
    request.onerror=()=>finish(null);request.onblocked=()=>finish(null);request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>{db.close();dbPromise=null;};finish(db);};
   });return dbPromise;}
   async function operation(mode,fn,valid=()=>true){
@@ -36,10 +56,37 @@
     try{tx=db.transaction('catalogs',mode);const req=fn(tx.objectStore('catalogs'));let value;req.onsuccess=()=>{value=req.result;};req.onerror=()=>finish(null);tx.oncomplete=()=>finish(valid()?{value}:null);tx.onerror=tx.onabort=()=>finish(null);}catch{finish(null);}
    });
   }
-  async function read(uid,{valid=()=>true}={}){try{const result=await operation('readonly',s=>s.get(key(uid)),valid);if(!result||!valid())return null;const data=unpack(result.value,uid,scope,now());if(!data&&result.value)void remove(uid);return data;}catch{return null;}}
-  async function write(uid,data,{valid=()=>true}={}){try{const record=pack(uid,scope,data,now());return !!await operation('readwrite',s=>s.put(record,key(uid)),valid);}catch{return false;}}
-  async function remove(uid){try{return !!await operation('readwrite',s=>s.delete(key(uid)));}catch{return false;}}
-  return Object.freeze({read,write,remove,maxAgeMs:TTL});
+  // Keep each backend independently replaceable, even if the other is offline.
+  const sourceKey=(uid,name)=>[key(uid),name];
+  async function readSource(uid,name,{valid=()=>true}={}){
+   try{
+    const hit=await operation('readonly',s=>s.get(sourceKey(uid,name)),valid);
+    if(!hit||!valid())return null;
+    const record=unpack(hit.value,uid,scope,now());
+    return record?{books:record[name],savedAt:record.savedAt}:null;
+   }catch{return null;}
+  }
+  async function writeSource(uid,name,books,{valid=()=>true}={}){
+   try{
+    const record=pack(uid,scope,{v49:[],r2:[],[name]:books},now());
+    // Bound the total encoded metadata for both sources to 32 MiB per UID.
+    if(new Blob([JSON.stringify(record)]).size>16*1024*1024)return false;
+    return !!await operation('readwrite',s=>s.put(record,sourceKey(uid,name)),valid);
+   }catch{return false;}
+  }
+  async function removeSource(uid,name){return operation('readwrite',s=>s.delete(sourceKey(uid,name)));}
+  async function read(uid,options){
+   const [v49,r2]=await Promise.all(['v49','r2'].map(n=>readSource(uid,n,options)));
+   return v49&&r2?{v49:v49.books,r2:r2.books,savedAt:Math.min(v49.savedAt,r2.savedAt)}:null;
+  }
+  async function write(uid,data,options){
+   return (await Promise.all(['v49','r2'].map(n=>writeSource(uid,n,data[n],options)))).every(Boolean);
+  }
+  async function remove(uid){
+   await Promise.all(['v49','r2'].map(n=>removeSource(uid,n)));
+   return !!await operation('readwrite',s=>s.delete(key(uid)));
+  }
+  return Object.freeze({read,write,remove,readSource,writeSource,removeSource,maxAgeMs:TTL});
  }
  const api={create,pack,unpack,maxAgeMs:TTL};if(typeof module==='object'&&module.exports)module.exports=api;if(root)root.DuduEpubCatalogDeviceCacheR1=api;
 })(typeof window!=='undefined'?window:null);
