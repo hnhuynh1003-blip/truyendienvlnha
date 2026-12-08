@@ -257,12 +257,16 @@
     // Notify consumers after ready/admin are updated; independent of approval feature flags.
     try { window.dispatchEvent(new Event('dudu-auth-state-changed')); } catch { /* UI notification must not change authentication. */ }
   }
+  let catalogSessionUid = null;
   let profileError = '';
   async function applySession(account) {
     const ticket = ++generation;
     const catalogAuthStart=performance.now();
     window.DuduCatalogPerfMeasurements={auth_ready_ms:catalogAuthStart,profile_ready_ms:null,permissions_ready_ms:null};
+    const departingUid=catalogSessionUid;
+    catalogSessionUid=account?.uid||null;
     resetSession();
+    if(departingUid&&departingUid!==catalogSessionUid)void window.duduForgetReaderCatalogUid?.(departingUid);
     profileError = '';
     showRetry(false);
     if (!account) {
@@ -302,6 +306,7 @@
           inviteOnly:inviteEnabled()}), 'Duyệt tài khoản');
         if (ticket !== generation || client.currentUser?.uid !== account.uid) return;
         if (!decision.approved) {
+          if(['revoked','rejected'].includes(decision.status))void window.duduForgetReaderCatalogUid?.(account.uid);
           const descriptions = {
             pending:'Yêu cầu đã gửi. Đang chờ chủ sở hữu DUDU duyệt.',
             rejected:'Yêu cầu chưa được chấp thuận. Hãy liên hệ chủ sở hữu.',
