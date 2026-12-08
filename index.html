@@ -129,7 +129,7 @@
   <script src="js/cultivation-progression-c2-preview.js?v=c3-1"></script>
   <script src="js/personal-cultivation-reading-c3.js?v=c3-1"></script>
   <script src="js/cultivation-character-c4.js?v=1"></script>
-  <script src="js/auth-v2.js?v=epub-perf-r1-p4a3a2-1-c8"></script>
+  <script src="js/auth-v2.js?v=epub-perf-r1-p4a3a2-1-c8-instant-reading-rc1"></script>
   <script src="js/personal-transaction-error-c416.js?v=c416-1"></script>
   <script src="js/npc-context-v56-10.js?v=56-10"></script>
   <script src="js/npc-reply-style-v56-12.js?v=56-12"></script>
@@ -208,9 +208,9 @@
   <script src="js/epub-production-v49.js?v=c422-1"></script>
   <!-- L6-P2C5C.4 preview bridge: feature OFF unless separately configured -->
   <script src="js/library-epub-storage-l6p1.js?v=l6p1"></script>
-  <script src="js/epub-catalog-device-cache-r1.js?v=device-catalog-r1"></script>
-  <script src="js/epub-catalog-perf-r1.js?v=device-catalog-r1"></script>
-  <script src="js/library-epub-r2-client-l6p2c5c3.js?v=device-catalog-r1"></script>
+  <script src="js/epub-catalog-device-cache-r1.js?v=device-catalog-r1-instant-reading-rc1"></script>
+  <script src="js/epub-catalog-perf-r1.js?v=device-catalog-r1-instant-reading-rc1"></script>
+  <script src="js/library-epub-r2-client-l6p2c5c3.js?v=device-catalog-r1-instant-reading-rc1"></script>
   <script src="js/library-r2-private-media-l6p2c5c7.js?v=epub-perf-r1"></script>
   <script src="js/library-r2-preview-media-bridge-l6p2c5c8.js?v=l6p2c5c8"></script>
   <script src="js/library-r2-preview-flags-l6p2c5c4.js?v=server-recovery-r1"></script>
@@ -2886,6 +2886,11 @@
         }
         epubPublishedBooksV49=books;
         mergeEpubCloudBooksV49();
+        // Keep the exact chapter objects and scroll position until reader exit.
+        if(readerOpen&&priorBook?._cloudV49&&novels[selectedNovelIndex]?.id===priorBook.id){
+          novels[selectedNovelIndex]=priorBook;
+          return;
+        }
         // Keep the viewport anchor across incremental catalog renders.
         const grid=document.getElementById('novel-grid-container');
         const anchor=grid&&Array.from(grid.children).find(el=>el.getBoundingClientRect().bottom>0);
@@ -2920,6 +2925,7 @@
       }
     });
     // C13-R2: owner-only, read-only comparison against the COMPLETE R2 catalog.
+    window.duduForgetReaderCatalogUid=uid=>epubCatalogDeviceCacheR1?.remove(uid);
     window.duduInvalidateDeviceCatalogR1=()=>epubCatalogPerfR1.forgetDeviceCatalog?.();
     // These entries have no original source digest: matching is tentative,
     // never an assertion of byte identity or authorization to publish.
@@ -8909,6 +8915,8 @@ document.getElementById('phone-home-screen').style.display = 'none';
         window.DuduReadingReturnC443?.exitHistory(window,true);
       }
       window.DuduGiftPickerV4431?.closeActive();
+      const latest=epubPublishedBooksV49.find(book=>book.id===novels[idx]?.id);
+      if(latest&&novels[idx]._cloudV49)novels[idx]=latest;
       selectedNovelIndex = idx;
       activeChatNovelId = novels[idx].id;
       const novel = novels[idx];
@@ -9503,6 +9511,7 @@ document.getElementById('phone-home-screen').style.display = 'none';
       document.getElementById('reader-view').style.display = 'none';
       document.getElementById('home-view').style.display = 'block';
       document.getElementById('floating-reading-bar').style.display = 'none';
+      mergeEpubCloudBooksV49();
       renderHome();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }

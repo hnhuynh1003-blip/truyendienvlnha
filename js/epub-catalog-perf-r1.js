@@ -18,7 +18,7 @@
    if(!valid())return;data[name]=result;if(name==='r2')for(const b of result)knownR2.add(b.id);states[name]='success';timings[name]=clock()-begin;emit(g,u);if(deviceCache?.writeSource&&valid()&&writeEpoch===deviceEpoch)await deviceCache.writeSource(u.uid,name,result,{valid:()=>valid()&&writeEpoch===deviceEpoch});
   }catch(e){if(!valid())return;const raw=String(e?.code||'NETWORK');const code=raw==='permission-denied'?'HTTP_403':raw==='unauthenticated'?'HTTP_401':raw==='unavailable'?'NETWORK':raw;const denied=['HTTP_401','HTTP_403','TOKEN_FAILED','TOKEN_TIMEOUT','SESSION_CHANGED'].includes(code);
    data[name]=denied?[]:previous;
-   if(['HTTP_401','HTTP_403'].includes(code))await deviceCache?.removeSource?.(u.uid,name);
+   if(code==='HTTP_403')await deviceCache?.removeSource?.(u.uid,name);
    if(!valid())return;
    states[name]=['TIMEOUT','TOKEN_TIMEOUT','TOKEN_FAILED','HTTP_401','HTTP_403','HTTP_5XX','NETWORK','SESSION_CHANGED','INVALID_RESPONSE'].includes(code)?code:'BACKEND_ERROR';timings[name]=clock()-begin;emit(g,u);}finally{clearTimeout(timer);parent.signal.removeEventListener('abort',cancel);own.abort();}}
   function refresh({fresh=false}={}){
@@ -50,7 +50,7 @@
         catch(e){
          if(!valid())return;
          data.r2=[];states.r2=e?.code||'NETWORK';
-         if(['HTTP_401','HTTP_403'].includes(states.r2))await deviceCache.removeSource(u.uid,'r2');
+         if(states.r2==='HTTP_403')await deviceCache.removeSource(u.uid,'r2');
          if(valid())emit(g,u);
          return;
         }

@@ -475,3 +475,19 @@ test('auth and profile telemetry remain numeric without granting profile roles',
  assert.equal(h.context.DuduAuth.isAdmin(),false);
  assert(!Object.hasOwn(m,'token'));
 });
+test('catalog privacy follows confirmed UID transitions and approval decisions',async()=>{
+ let decision={approved:true};
+ const h=harness({approvalGate:true,approvalHelper:{check:async()=>decision}});
+ const removed=[];h.context.duduForgetReaderCatalogUid=uid=>removed.push(uid);
+ await h.login('reader-a',{},{name:'A'});
+ decision={approved:false,status:'awaiting-access'};
+ await h.login('reader-a',{},{name:'A'});
+ assert.deepEqual(removed,[]);
+ decision={approved:false,status:'revoked'};
+ await h.login('reader-a',{},{name:'A'});
+ assert.deepEqual(removed,['reader-a']);
+ decision={approved:true};
+ await h.login('reader-b',{},{name:'B'});
+ await h.logout();
+ assert.deepEqual(removed,['reader-a','reader-a','reader-b']);
+});

@@ -79,3 +79,22 @@ for(const [name,change,http,clears] of [
  const ctx={sessionUid:owner,allowed:()=>true,busy:false,queue:{status:()=>({running:false,adding:false}),reconcilePublished:()=>{}},pending:()=>({bookId:BOOK,revisionId:REV}),firebase:{auth:()=>({currentUser:user})},config:{workerBaseUrl:'https://dudu-library-l6-development.dudu-studio-ai.workers.dev'},id:()=>({addEventListener:(e,fn)=>{handler=fn;},textContent:''}),render:()=>{},renderQueue:()=>{},controller:null,abort:null,preparedFile:null,lastPublishedBook:null,localStorage:{removeItem:()=>{removed++;}},key:()=>owner,URL,TextDecoder,Uint8Array,fetch:async(url,options)=>{assert.equal(options.method,'GET');gets++;return Response.json({code:'import-status',found:true,bookId:BOOK,revision:REV,status:'published',...change},{status:http});}};
  vm.createContext(ctx);const ca=source.indexOf(' function classifyRecovery(');vm.runInContext(source.slice(ca,source.indexOf(' function render(',ca))+'\n'+source.slice(start,end),ctx);await handler();assert.equal(removed,clears?1:0);assert.equal(gets,1);
 });
+
+test('tail cursor detects later inserts; full reconciliation covers edits, deletes and earlier inserts',async()=>{
+ const user={uid:'fixture-owner',getIdToken:async()=>'synthetic'.repeat(20)};
+ let data=[book(2),book(4),book(6)];
+ const client=r2.create({enabled:true,workerBaseUrl:'https://fixture.invalid',auth:()=>({currentUser:user}),
+  firestoreReader:()=>assert.fail(),storageAdapter:{create:()=>({})},fetchFn:async url=>{
+   const after=new URL(url).searchParams.get('after')||'';
+   return Response.json({ok:true,books:data.filter(b=>b.id>after),nextAfter:null});
+  }});
+ const lastId=book(6).id;
+ data=[book(1),{...book(2),title:'Updated before cursor'},book(6)];
+ assert.equal((await client.verifyCatalogAccess({lastId})).changed,false);
+ let full=await client.listPublished();
+ assert.deepEqual(full.map(b=>b.id),data.map(b=>b.id));assert.equal(full[1].title,'Updated before cursor');
+ data.push(book(8),book(9));data.at(-1).title='Updated after cursor';data.splice(-2,1);
+ assert.equal((await client.verifyCatalogAccess({lastId})).changed,true);
+ full=await client.listPublished();
+ assert.deepEqual(full.map(b=>b.id),data.map(b=>b.id));assert.equal(full.at(-1).title,'Updated after cursor');
+});

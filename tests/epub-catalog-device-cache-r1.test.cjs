@@ -32,7 +32,8 @@ test('long V49 metadata survives disk projection without private content',()=>{
 test('interactive prefetch fetches only the adjacent chapter and discards it across sessions',async()=>{
  let user={uid:'fixture-a',getIdToken:async()=>'synthetic'.repeat(20)};
  const calls=[],b=book();b.chapters.push({...b.chapters[0],id:'chapter-002'},{...b.chapters[0],id:'chapter-003'});
- const client=r2.create({enabled:true,workerBaseUrl:'https://fixture.invalid',auth:()=>({currentUser:user}),storageAdapter:storage,firestoreReader:()=>assert.fail(),fetchFn:async url=>{
+ const client=r2.create({enabled:true,workerBaseUrl:'https://fixture.invalid',auth:()=>({currentUser:user}),storageAdapter:storage,firestoreReader:()=>assert.fail(),fetchFn:async (url,options)=>{
+  assert.equal(options.method,'GET');
   calls.push(url);return new Response('Synthetic content',{headers:{'Content-Type':'text/plain'}});
  }});
  client.prefetchNext(b,0);await turn();
@@ -41,4 +42,17 @@ test('interactive prefetch fetches only the adjacent chapter and discards it acr
  client.prefetchNext(b,1);await turn();client.invalidateCatalog();
  user={...user,uid:'fixture-b'};
  await client.readForLayout(b,'chapter-003');assert.equal(calls.length,3);
+});
+
+test('catalog refresh preserves open chapter object, bookmark index and viewport',()=>{
+ const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+ const body=html.slice(html.indexOf('onBooks:books=>{')+'onBooks:'.length,html.indexOf('      onState:state=>')).trim().replace(/,$/,'');
+ const active=book(2),updated={...active,chapters:[{id:'chapter-new'},...active.chapters]};
+ const ctx={novels:[active],selectedNovelIndex:0,selectedChapterIndex:0,epubPublishedBooksV49:[],
+  document:{getElementById:id=>({style:{display:id==='reader-view'?'block':'none'}})},
+  window:{scrollTo:()=>assert.fail('reader scrolled during catalog sync')},
+  mergeEpubCloudBooksV49(){ctx.novels=ctx.epubPublishedBooksV49.slice();ctx.selectedNovelIndex=1;}};
+ vm.runInNewContext('('+body+')',ctx)([book(1),updated]);
+ assert.equal(ctx.novels[1],active);assert.equal(ctx.epubPublishedBooksV49[1],updated);
+ assert.equal(ctx.novels[1].chapters[ctx.selectedChapterIndex].id,'chapter-001');
 });
