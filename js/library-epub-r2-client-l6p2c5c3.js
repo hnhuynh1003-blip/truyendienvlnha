@@ -56,7 +56,7 @@
    characters:[],chapters};
  }
  function create({enabled=false,workerBaseUrl,auth,firestoreReader,
-  storageAdapter,fetchFn=globalThis.fetch,requestTimeoutMs=15000,catalogTimeoutMs=45000}={}){
+  storageAdapter,fetchFn=globalThis.fetch,requestTimeoutMs=30000,catalogTimeoutMs=45000,retryDelayMs=350}={}){
   if(typeof enabled!=='boolean'||typeof auth!=='function'||
      typeof firestoreReader!=='function'||typeof storageAdapter?.create!=='function'||
      typeof fetchFn!=='function'||typeof workerBaseUrl!=='string'||
@@ -71,43 +71,70 @@
    if(cachedUid!==user.uid){chapterTitles.clear();cachedUid=user.uid;}
    return user;
   }
-  async function authorizedFetch(path,{accept}={}){
-   const user=session(),uid=user.uid;
-   let token;
+  const retryable=error=>['NETWORK','TIMEOUT','HTTP_5XX'].includes(error?.code);
+  const waitRetry=async attempt=>{await new Promise(resolve=>setTimeout(resolve,retryDelayMs*Math.pow(2,attempt)));};
+  async function authorizedFetch(path,{accept,maxBytes=MAX_CHAPTER_BYTES}={}){
+   const user=session(),uid=user.uid;let token;
    try{token=await user.getIdToken();}catch{throw catalogError('TOKEN_FAILED');}
    if(auth()?.currentUser?.uid!==uid||typeof token!=='string'||token.length<100)fail();
-   let response;
-   try{response=await fetchFn(base+path,{method:'GET',headers:{Authorization:'Bearer '+token,
-     Accept:accept||'application/json'},cache:'no-store',redirect:'error'});}
-   catch{throw catalogError('NETWORK');}
-   if(auth()?.currentUser?.uid!==uid)throw catalogError('SESSION_CHANGED');
-   if(response?.status!==200)throw catalogError(response?.status===401?'HTTP_401':response?.status===403?'HTTP_403':response?.status===404?'HTTP_404':response?.status>=500?'HTTP_5XX':'INVALID_RESPONSE');
-   return response;
+   for(let attempt=0;attempt<3;attempt++){
+    const controller=new AbortController();let timedOut=false,timer;
+    const timeout=new Promise((_,reject)=>{
+     controller.signal.addEventListener('abort',()=>reject(catalogError(timedOut?'TIMEOUT':'SESSION_CHANGED')),{once:true});
+     timer=setTimeout(()=>{timedOut=true;controller.abort();},requestTimeoutMs);
+    });
+    try{
+     const operation=(async()=>{
+      const response=await fetchFn(base+path,{method:'GET',headers:{Authorization:'Bearer '+token,Accept:accept||'application/json'},cache:'no-store',redirect:'error',signal:controller.signal});
+      if(auth()?.currentUser?.uid!==uid)throw catalogError('SESSION_CHANGED');
+      if(response?.status!==200)throw catalogError(response?.status===401?'HTTP_401':response?.status===403?'HTTP_403':response?.status===404?'HTTP_404':response?.status>=500?'HTTP_5XX':'INVALID_RESPONSE');
+      const declared=response.headers?.get('Content-Length');
+      if(declared!==null&&(!declared||!Number.isSafeInteger(Number(declared))||Number(declared)>maxBytes))throw catalogError('INVALID_RESPONSE');
+      const buffer=await response.arrayBuffer();
+      if(auth()?.currentUser?.uid!==uid)throw catalogError('SESSION_CHANGED');
+      if(!(buffer instanceof ArrayBuffer)||!buffer.byteLength||buffer.byteLength>maxBytes)throw catalogError('INVALID_RESPONSE');
+      return {response,buffer};
+     })();
+     return await Promise.race([operation,timeout]);
+    }catch(error){
+     const failure=error?.code?error:catalogError(timedOut?'TIMEOUT':'NETWORK');
+     if(failure.code==='SESSION_CHANGED'||!retryable(failure)||attempt===2)throw failure;
+     if(auth()?.currentUser?.uid!==uid)throw catalogError('SESSION_CHANGED');
+     await waitRetry(attempt);
+    }finally{clearTimeout(timer);}
+   }
+   throw catalogError('NETWORK');
   }
   let catalogEpoch=0,nextChapter=null;
   const activeCatalog=new Set();
   const catalogError=code=>Object.assign(new Error(code),{code});
   function invalidateCatalog(){nextChapter=null;catalogEpoch++;for(const c of activeCatalog)c.abort();activeCatalog.clear();chapterTitles.clear();cachedUid=null;}
   async function catalogPage(path,{user,signal,end,valid,onTiming}){
-   const c=new AbortController();
-   const remaining=Math.min(requestTimeoutMs,end-Date.now());
-   if(remaining<=0)throw catalogError('TIMEOUT');
-   activeCatalog.add(c);
-   let timed=false,timer,phase='token';const abort=()=>c.abort();signal?.addEventListener('abort',abort,{once:true});
-   const stop=new Promise((_,reject)=>{c.signal.addEventListener('abort',()=>reject(catalogError(timed?(phase==='token'?'TOKEN_TIMEOUT':'TIMEOUT'):'SESSION_CHANGED')),{once:true});timer=setTimeout(()=>{timed=true;c.abort();},remaining);});
-   const wait=p=>Promise.race([p,stop]);
-   try{
-    const begin=Date.now();let token;
-    try{token=await wait(user.getIdToken());}catch(e){throw e?.code?e:catalogError('TOKEN_FAILED');}
-    onTiming({stage:'token',duration_ms:Date.now()-begin});valid();
-    if(typeof token!=='string'||token.length<100)throw catalogError('TOKEN_FAILED');
-    let response;phase='fetch';
-    try{response=await wait(fetchFn(base+path,{method:'GET',headers:{Authorization:'Bearer '+token,Accept:'application/json'},cache:'no-store',redirect:'error',signal:c.signal}));}
-    catch(e){throw e?.code?e:catalogError('NETWORK');}
-    valid();if(response?.status!==200)throw catalogError(response?.status===401?'HTTP_401':response?.status===403?'HTTP_403':response?.status>=500?'HTTP_5XX':'INVALID_RESPONSE');
-    if(!/application\/json/i.test(response.headers?.get('Content-Type')||''))throw catalogError('INVALID_RESPONSE');
-    let page;try{page=await wait(response.json());}catch(e){throw e?.code?e:catalogError('INVALID_RESPONSE');}valid();return page;
-   }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);activeCatalog.delete(c);}
+   for(let attempt=0;attempt<3;attempt++){
+    const c=new AbortController(),remaining=Math.min(requestTimeoutMs,end-Date.now());
+    if(remaining<=0)throw catalogError('TIMEOUT');
+    activeCatalog.add(c);let timed=false,timer,phase='token';const abort=()=>c.abort();signal?.addEventListener('abort',abort,{once:true});
+    const stop=new Promise((_,reject)=>{c.signal.addEventListener('abort',()=>reject(catalogError(timed?(phase==='token'?'TOKEN_TIMEOUT':'TIMEOUT'):'SESSION_CHANGED')),{once:true});timer=setTimeout(()=>{timed=true;c.abort();},remaining);});
+    const wait=p=>Promise.race([p,stop]);
+    try{
+     const begin=Date.now();let token;
+     try{token=await wait(user.getIdToken());}catch(e){throw e?.code?e:catalogError('TOKEN_FAILED');}
+     onTiming({stage:'token',duration_ms:Date.now()-begin});valid();
+     if(typeof token!=='string'||token.length<100)throw catalogError('TOKEN_FAILED');
+     let response;phase='fetch';
+     try{response=await wait(fetchFn(base+path,{method:'GET',headers:{Authorization:'Bearer '+token,Accept:'application/json'},cache:'no-store',redirect:'error',signal:c.signal}));}
+     catch(e){throw e?.code?e:catalogError('NETWORK');}
+     valid();if(response?.status!==200)throw catalogError(response?.status===401?'HTTP_401':response?.status===403?'HTTP_403':response?.status>=500?'HTTP_5XX':'INVALID_RESPONSE');
+     if(!String(response.headers?.get('Content-Type')||'').toLowerCase().includes('application/json'))throw catalogError('INVALID_RESPONSE');
+     let page;try{page=await wait(response.json());}catch(e){throw e?.code?e:catalogError('INVALID_RESPONSE');}
+     valid();return page;
+    }catch(error){
+     const failure=error?.code?error:catalogError('NETWORK');
+     if(failure.code==='SESSION_CHANGED'||!['NETWORK','TIMEOUT','TOKEN_TIMEOUT','HTTP_5XX'].includes(failure.code)||attempt===2)throw failure;
+     valid();await waitRetry(attempt);
+    }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);activeCatalog.delete(c);}
+   }
+   throw catalogError('TIMEOUT');
   }
   async function verifyCatalogAccess({signal,lastId}={}){
    const user=session(),epoch=catalogEpoch;
@@ -160,13 +187,10 @@
    const uid=session().uid;
    const title=chapterTitles.get(bookId+'/'+chapterId);
    if(!title)fail();
-   const response=await authorizedFetch('/v1/library/r2/read/chapter/'+bookId+'/'+chapterId,
-    {accept:'text/plain'});
-   if(!/^text\/plain(?:\s*;|$)/i.test(response.headers?.get('Content-Type')||''))fail();
-   const declared=response.headers?.get('Content-Length');
-   if(declared!==null&&(!/^\d+$/.test(declared)||Number(declared)>MAX_CHAPTER_BYTES))fail();
-   let buffer;try{buffer=await response.arrayBuffer();}catch{fail();}
-   if(auth()?.currentUser?.uid!==uid||!buffer.byteLength||buffer.byteLength>MAX_CHAPTER_BYTES)fail();
+   const {response,buffer}=await authorizedFetch('/v1/library/r2/read/chapter/'+bookId+'/'+chapterId,
+    {accept:'text/plain',maxBytes:MAX_CHAPTER_BYTES});
+   if(!String(response.headers?.get('Content-Type')||'').toLowerCase().startsWith('text/plain'))fail();
+   if(auth()?.currentUser?.uid!==uid)throw catalogError('SESSION_CHANGED');
    let content;try{content=new TextDecoder('utf-8',{fatal:true}).decode(buffer);}catch{fail();}
    return {title,content};
   }

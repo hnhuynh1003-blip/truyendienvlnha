@@ -1,0 +1,24 @@
+name: R2 timeout hotfix QA
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'js/library-epub-r2-client-l6p2c5c3.js'
+      - 'tests/library-epub-r2-timeout-hotfix.test.cjs'
+      - '.github/workflows/r2-timeout-hotfix-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  r2-timeout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax and focused R2 timeout/retry regression tests
+        run: |
+          node --check js/library-epub-r2-client-l6p2c5c3.js
+          node --test tests/library-epub-r2-timeout-hotfix.test.cjs
