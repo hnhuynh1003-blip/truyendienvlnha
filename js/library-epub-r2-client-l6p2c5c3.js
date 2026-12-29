@@ -56,7 +56,7 @@
    characters:[],chapters};
  }
  function create({enabled=false,workerBaseUrl,auth,firestoreReader,
-  storageAdapter,fetchFn=globalThis.fetch,requestTimeoutMs=30000,catalogTimeoutMs=45000,retryDelayMs=350}={}){
+  storageAdapter,fetchFn=globalThis.fetch,requestTimeoutMs=60000,catalogTimeoutMs=180000,retryDelayMs=350}={}){
   if(typeof enabled!=='boolean'||typeof auth!=='function'||
      typeof firestoreReader!=='function'||typeof storageAdapter?.create!=='function'||
      typeof fetchFn!=='function'||typeof workerBaseUrl!=='string'||
@@ -142,7 +142,7 @@
    // An exclusive tail cursor checks access and discovers appended book IDs.
    // Changes before this cursor are reconciled by the periodic full refresh.
    const page=await catalogPage('/v1/library/r2/catalog/books'+(BOOK.test(lastId||'')?'?after='+lastId:''),
-    {user,signal,end:Date.now()+requestTimeoutMs,valid,onTiming:()=>{}});
+    {user,signal,end:Date.now()+catalogTimeoutMs,valid,onTiming:()=>{}});
    valid();
    if(page?.ok!==true||!Array.isArray(page.books)||page.books.length>20)throw catalogError('INVALID_RESPONSE');
    return {changed:page.books.length>0};
